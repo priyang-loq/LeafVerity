@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LeafVerity 2.0 – Affordable AI-Based Fine Leaf Count Scanner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Header -->
+    <header class="mobile-header no-print">
+      <div class="brand-compact">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </span>
+        <span data-i18n="brandName">LeafVerity 2.0</span>
+      </div>
+      <div class="mobile-controls">
+        <select id="mobile-lang-select" class="lang-select-compact" aria-label="Language selector">
+          <option value="en">EN</option>
+          <option value="as">অসমীয়া</option>
+        </select>
+        <button type="button" id="mobile-nav-toggle" class="icon-btn" aria-label="Toggle navigation" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="sidebar no-print" id="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name" data-i18n="brandName">LeafVerity 2.0</div>
+          <div class="brand-tagline" data-i18n="brandTagline">Affordable AI-Based Fine Leaf Count Scanner</div>
+        </div>
+      </div>
+
+      <div class="prototype-badge">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span data-i18n="protoPill">Software Prototype • Assam Workflow</span>
+      </div>
+
+      <div class="sidebar-controls">
+        <div class="lang-switch-box">
+          <label for="lang-select">Language / ভাষা</label>
+          <select id="lang-select">
+            <option value="en">English</option>
+            <option value="as">অসমীয়া (Assamese)</option>
+          </select>
+        </div>
+        <div class="active-profile-chip" id="sidebar-active-profile">Region: Assam</div>
+      </div>
+
+      <nav class="nav-menu">
+        <button type="button" class="nav-item is-active" data-view="dashboard">
+          <span class="nav-icon" aria-hidden="true">◫</span>
+          <span data-i18n="navDashboard">Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-view="scanner">
+          <span class="nav-icon" aria-hidden="true">◎</span>
+          <span data-i18n="navScanner">Sample Scanner</span>
+        </button>
+        <button type="button" class="nav-item" data-view="multiframe">
+          <span class="nav-icon" aria-hidden="true">◧</span>
+          <span data-i18n="navMultiframe">Multi-Frame Capture</span>
+        </button>
+        <button type="button" class="nav-item" data-view="calibration">
+          <span class="nav-icon" aria-hidden="true">⚖</span>
+          <span data-i18n="navCalibration">Calibration Lab</span>
+        </button>
+        <button type="button" class="nav-item" data-view="receipt">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span data-i18n="navReceipt">Challenge Receipt</span>
+        </button>
+        <button type="button" class="nav-item" data-view="comparison">
+          <span class="nav-icon" aria-hidden="true">⇄</span>
+          <span data-i18n="navComparison">Factory Comparison</span>
+        </button>
+        <button type="button" class="nav-item" data-view="dataset">
+          <span class="nav-icon" aria-hidden="true">☰</span>
+          <span data-i18n="navDataset">Dataset Manager</span>
+        </button>
+        <button type="button" class="nav-item" data-view="profiles">
+          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span data-i18n="navProfiles">Regional Profiles</span>
+        </button>
+        <button type="button" class="nav-item" data-view="monitoring">
+          <span class="nav-icon" aria-hidden="true">✓</span>
+          <span data-i18n="navMonitoring">Technical Monitor</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="sidebar-note">
+          <strong>Honest Research Prototype:</strong> Does not control physical load cells or NIR sensors, and does not contain a trained or validated tea-quality AI model.
+        </p>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop no-print" id="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="top-bar no-print">
+        <div>
+          <h1 class="page-title" id="page-title">Dashboard</h1>
+          <p class="page-subtitle" id="page-subtitle" data-i18n="dashHeroDesc">
+            Agricultural gravimetric-vision intelligence overview. Real user-entered records are stored separately from illustrative demonstration samples.
+          </p>
+        </div>
+        <div class="top-bar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="top-verify-btn">Local QR Verifier</button>
+          <button type="button" class="btn btn-primary" id="top-new-scan-btn" data-i18n="btnNewScan">New Sample Scan</button>
+        </div>
+      </header>
+
+      <!-- ====================================================
+           VIEW 1: AGRICULTURAL INTELLIGENCE DASHBOARD
+      ===================================================== -->
+      <section class="view-section is-active no-print" id="view-dashboard">
+        <div class="kpi-grid kpi-grid-5">
+          <article class="card kpi-card">
+            <div class="kpi-label" data-i18n="dashKpiProcessed">User Samples Processed</div>
+            <div class="kpi-value" id="dash-user-count">0</div>
+            <div class="kpi-meta" id="dash-demo-count-note">+ 3 illustrative demo records</div>
+          </article>
+
+          <article class="card kpi-card">
+            <div class="kpi-label" data-i18n="dashKpiCal">Calibration Samples</div>
+            <div class="kpi-value" id="dash-cal-count">0</div>
+            <div class="kpi-meta">Pure-class reference trays</div>
+          </article>
+
+          <article class="card kpi-card">
+            <div class="kpi-label" data-i18n="dashKpiClasses">Reference Classes</div>
+            <div class="kpi-value" id="dash-class-count">5</div>
+            <div class="kpi-meta">Configurable Assam schema</div>
+          </article>
+
+          <article class="card kpi-card">
+            <div class="kpi-label" data-i18n="dashKpiAvgWeight">Avg. User Sample Weight</div>
+            <div class="kpi-value" id="dash-avg-weight">—</div>
+            <div class="kpi-meta">Calculated from saved user samples</div>
+          </article>
+
+          <article class="card kpi-card">
+            <div class="kpi-label" data-i18n="dashKpiCalStatus">Model Calibration Status</div>
+            <div class="kpi-value kpi-value-sm" id="dash-cal-status">Uncalibrated</div>
+            <div class="kpi-meta" id="dash-cal-meta">Requires reference tray samples</div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Class-Wise Mass Distribution (g)</h2>
+                <p class="card-subtitle" id="dash-mass-chart-sub">Aggregated from real saved user samples</p>
+              </div>
+              <span class="tag tag-active" id="dash-mass-source-tag">User Data</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="dash-mass-chart"></canvas>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Processing Activity &amp; Sample Weights</h2>
+                <p class="card-subtitle">Recent saved sample weights (forest green) vs. illustrative demo baseline (sage)</p>
+              </div>
+              <span class="tag tag-demo">Activity Log</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="dash-activity-chart"></canvas>
+            </div>
+          </article>
+        </div>
+
+        <!-- Real User Assessment History -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Recent User-Entered Assessments (Persistent Storage)</h2>
+              <p class="card-subtitle">Real samples scanned and saved in this browser profile</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-nav-view="dataset">Manage Dataset</button>
+              <button type="button" class="btn btn-primary btn-sm" data-nav-view="scanner" data-i18n="btnNewScan">New Sample Scan</button>
+            </div>
+          </div>
+          <div id="dash-user-empty" class="empty-state">
+            No user-entered samples saved yet. Go to <strong>Sample Scanner</strong> to upload leaf images, enter sample mass, and generate a Challenge Receipt.
+          </div>
+          <div class="table-responsive is-hidden" id="dash-user-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sample ID</th>
+                  <th>Grower</th>
+                  <th>Weight (g)</th>
+                  <th>Dominant Class</th>
+                  <th>FLC Status / Index</th>
+                  <th>Harvest Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="dash-user-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Clearly Separated Illustrative Demo Records -->
+        <article class="card card-subtle">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Illustrative Demonstration Records (Separated)</h2>
+              <p class="card-subtitle">Sample demonstration records to preview Challenge Receipts &amp; Factory Comparison without mixing into real user statistics</p>
+            </div>
+            <span class="tag tag-warning">Demo Only</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Demo ID</th>
+                  <th>Grower (Demo)</th>
+                  <th>Location</th>
+                  <th>Weight (g)</th>
+                  <th>Dominant Class</th>
+                  <th>Provisional Index</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="dash-demo-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ====================================================
+           VIEW 2: ADVANCED SAMPLE SCANNER + MULTI-CLASS + GRAVIMETRIC + FLC
+      ===================================================== -->
+      <section class="view-section no-print" id="view-scanner">
+        <div class="notice-banner notice-info">
+          <span class="banner-icon" aria-hidden="true">ℹ</span>
+          <div>
+            <strong>Experimental Computer Vision &amp; Gravimetric Prototype:</strong> Green/HSV segmentation highlights candidate pixel regions only—it is <em>not</em> a validated leaf classifier. Sample weight is entered manually (no physical load cell connected).
+          </div>
+        </div>
+
+        <div class="scanner-top-grid">
+          <!-- Left: Multi-Image Upload, Metadata & Weight -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">1. Sample Acquisition &amp; Metadata</h2>
+                <p class="card-subtitle">Drag-and-drop single or multiple leaf images + enter gravimetric sample mass</p>
+              </div>
+              <span class="tag tag-active">Canvas Pipeline</span>
+            </div>
+
+            <form id="scanner-form" novalidate>
+              <div class="upload-zone" id="scanner-upload-zone" tabindex="0" role="button" aria-label="Upload tea leaf images">
+                <input type="file" id="scanner-file-input" accept="image/*" multiple hidden>
+                <div id="scanner-upload-prompt" class="upload-prompt">
+                  <div class="upload-title">Drag &amp; drop one or more tea leaf images, or click to browse</div>
+                  <div class="upload-hint">Supports multiple JPG, PNG, WEBP frames (processed locally in browser)</div>
+                </div>
+                <div id="scanner-thumbs-strip" class="thumbs-strip is-hidden"></div>
+              </div>
+
+              <div class="upload-toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" id="scanner-browse-btn">Upload Images</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="scanner-synth-fine-btn">Load Synthetic Fine Tray</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="scanner-synth-coarse-btn">Load Synthetic Coarse Tray</button>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="scan-sample-id" data-i18n="lblSampleId">Sample ID <span class="req">*</span></label>
+                  <div class="input-with-btn">
+                    <input type="text" id="scan-sample-id" required placeholder="LV-2026-001">
+                    <button type="button" class="btn btn-ghost btn-sm" id="scan-auto-id-btn">Auto</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="scan-weight" data-i18n="lblSampleWeight">Sample Weight (g) <span class="req">*</span></label>
+                  <input type="number" id="scan-weight" min="0.5" max="5000" step="0.1" value="50.0" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="scan-grower" data-i18n="lblGrowerName">Grower Name <span class="req">*</span></label>
+                  <input type="text" id="scan-grower" required placeholder="e.g., R. Gogoi">
+                </div>
+
+                <div class="form-group">
+                  <label for="scan-location" data-i18n="lblGardenLocation">Garden Location <span class="req">*</span></label>
+                  <input type="text" id="scan-location" required placeholder="e.g., Jorhat Block B, Assam">
+                </div>
+
+                <div class="form-group">
+                  <label for="scan-date" data-i18n="lblHarvestDate">Harvest Date <span class="req">*</span></label>
+                  <input type="date" id="scan-date" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="scan-ref-class" data-i18n="lblRefClass">Primary / Annotated Class</label>
+                  <select id="scan-ref-class"></select>
+                </div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="scan-threshold" data-i18n="lblThreshold">Segmentation Threshold (HSV Saturation Sensitivity)</label>
+                  <strong id="scan-threshold-val">22%</strong>
+                </div>
+                <input type="range" id="scan-threshold" min="8" max="65" value="22">
+                <span class="field-hint">Adjust threshold to inspect experimental candidate green/amber pixel segmentation live.</span>
+              </div>
+
+              <div class="form-group" style="margin-top:0.75rem;">
+                <label for="scan-notes">Sample / Field Notes</label>
+                <input type="text" id="scan-notes" placeholder="Optional weather, plucking round, or tray observations">
+              </div>
+
+              <div id="scanner-error" class="form-error is-hidden" role="alert"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="scan-run-btn" data-i18n="btnAnalyse">Run Preprocessing &amp; Analysis</button>
+                <button type="button" class="btn btn-ghost" id="scan-clear-btn">Clear</button>
+              </div>
+            </form>
+          </article>
+
+          <!-- Right: Side-by-Side Preprocessing, Quality Checks & Features -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">2. Preprocessing &amp; Experimental Segmentation</h2>
+                <p class="card-subtitle">Experimental Computer Vision — HSV Pixel Segmentation (Not a Validated Leaf Classifier)</p>
+              </div>
+              <span class="tag tag-warning">Experimental CV</span>
+            </div>
+
+            <div id="scan-vision-empty" class="empty-state">
+              Upload one or more images and click <strong>Run Preprocessing &amp; Analysis</strong> to inspect quality checks, side-by-side segmentation, and HSV features.
+            </div>
+
+            <div id="scan-vision-results" class="is-hidden">
+              <div class="side-by-side-grid">
+                <div class="image-frame">
+                  <div class="frame-caption">Original Image (<span id="scan-orig-res">—</span>)</div>
+                  <img id="scan-orig-img" alt="Original uploaded tea leaf sample">
+                </div>
+                <div class="image-frame">
+                  <div class="frame-caption">Experimental Segmentation Overlay (Threshold <span id="scan-proc-thresh">22</span>%)</div>
+                  <img id="scan-proc-img" alt="Experimental segmentation overlay highlighting candidate leaf regions">
+                </div>
+              </div>
+
+              <div class="legend-inline">
+                <span class="legend-item"><span class="legend-swatch" style="background:#208a58"></span>Candidate Green Region</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#d97706"></span>Brown / Yellow Region</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#9ca3af"></span>Estimated Background</span>
+              </div>
+
+              <!-- Image Quality Checks -->
+              <h3 class="sub-heading">Image Quality Checks</h3>
+              <div class="quality-checks-grid" id="scan-quality-checks"></div>
+
+              <!-- Extracted Features -->
+              <h3 class="sub-heading">Extracted Image Features (Canvas API)</h3>
+              <div class="metrics-grid metrics-grid-3">
+                <div class="metric-box">
+                  <span class="metric-label">Average RGB</span>
+                  <div class="rgb-display">
+                    <span class="rgb-swatch" id="scan-rgb-swatch"></span>
+                    <strong class="metric-value-sm" id="scan-avg-rgb">—</strong>
+                  </div>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Brightness / Saturation</span>
+                  <strong class="metric-value-sm" id="scan-bright-sat">—</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Candidate Regions</span>
+                  <strong class="metric-value-sm" id="scan-regions">—</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Approx. Green %</span>
+                  <strong class="metric-value text-green" id="scan-green-pct">—</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Approx. Brown/Yellow %</span>
+                  <strong class="metric-value text-amber" id="scan-brown-pct">—</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Est. Background %</span>
+                  <strong class="metric-value" id="scan-bg-pct">—</strong>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Step 3 & 4: Multi-Class Leaf Analysis + Gravimetric Assessment Engine -->
+        <div class="scanner-bottom-grid is-hidden" id="scan-downstream-grid">
+          <!-- Multi-Class Leaf Analysis -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">3. Multi-Class Leaf Analysis (Experimental &amp; Manual)</h2>
+                <p class="card-subtitle">No trained AI model exists; review transparent feature-based initialization or enter manual annotations</p>
+              </div>
+              <span class="tag tag-warning">Untrained Heuristic</span>
+            </div>
+
+            <div class="notice-banner notice-warning" style="margin-bottom:0.9rem;">
+              <span class="banner-icon" aria-hidden="true">⚠</span>
+              <div>
+                <strong>Experimental Feature-Based Proportions:</strong> Initial percentages below are derived from HSV/area heuristics—NOT a trained AI classifier. Adjust values manually to reflect visual/physical sorting.
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0.75rem;">
+              <label for="scan-prop-source">Proportion Source Attribution</label>
+              <select id="scan-prop-source">
+                <option value="Experimental Feature Algorithm (Untrained)">Experimental Feature Algorithm (Untrained)</option>
+                <option value="Manual Annotation / Visual Correction">Manual Annotation / Visual Correction</option>
+                <option value="Calibrated Lab Model (Prototype OLS)">Calibrated Lab Model (Prototype OLS)</option>
+              </select>
+            </div>
+
+            <div class="class-sliders-list" id="scan-class-inputs"></div>
+
+            <div class="inline-actions" style="margin-top:0.8rem;">
+              <button type="button" class="btn btn-secondary btn-sm" id="scan-normalize-props-btn">Normalize to 100%</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="scan-recalc-heuristic-btn">Reset to Feature Heuristic</button>
+              <span class="prop-sum-pill" id="scan-prop-sum">Sum: 100.0%</span>
+            </div>
+          </article>
+
+          <!-- Gravimetric Assessment Engine -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">4. Gravimetric Assessment Engine</h2>
+                <p class="card-subtitle">Per-class mass allocation: Total Mass (g) × Class Proportion (%) / 100</p>
+              </div>
+              <span class="tag tag-active">Mass Balance</span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Leaf Class</th>
+                    <th>Proportion (%)</th>
+                    <th>Estimated Mass (g)</th>
+                  </tr>
+                </thead>
+                <tbody id="grav-mass-tbody"></tbody>
+                <tfoot>
+                  <tr class="table-total-row">
+                    <td><strong>Total Estimated Mass</strong></td>
+                    <td><strong>100.0%</strong></td>
+                    <td><strong id="grav-total-mass">0.00 g</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div class="grav-summary-bar">
+              <div>
+                <span>Input Sample Mass:</span>
+                <strong id="grav-input-mass">0.00 g</strong>
+              </div>
+              <div>
+                <span>Mass Balance Error:</span>
+                <strong id="grav-balance-error" class="text-green">0.0000 g</strong>
+              </div>
+              <div id="grav-cal-prediction-box" class="is-hidden">
+                <span>Lab OLS Tray Prediction:</span>
+                <strong id="grav-cal-prediction">—</strong>
+              </div>
+            </div>
+
+            <p class="honesty-caption">
+              Software gravimetric allocation based on user-entered sample weight and class proportions—not physical load-cell hardware telemetry.
+            </p>
+          </article>
+        </div>
+
+        <!-- Step 5: Experimental FLC Assessment Engine + Save Action -->
+        <article class="card card-concept is-hidden" id="scan-flc-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">5. Experimental FLC Assessment Engine</h2>
+              <p class="card-subtitle">Computed from class-wise estimated mass (not raw green-pixel percentages)</p>
+            </div>
+            <span class="tag tag-warning" id="flc-status-badge">Provisional</span>
+          </div>
+
+          <div class="flc-engine-grid">
+            <div class="flc-stat-card">
+              <span class="metric-label">FLC Status</span>
+              <strong id="scan-flc-status-text">Provisional (Pending Tocklai Confirmation)</strong>
+              <span class="metric-sub" id="scan-flc-protocol">Protocol: Pending Tocklai Consultation</span>
+            </div>
+            <div class="flc-stat-card">
+              <span class="metric-label">Experimental FLC Index</span>
+              <strong class="flc-big" id="scan-flc-value">—</strong>
+              <span class="metric-sub" id="scan-flc-fine-mass">Fine Fraction: —</span>
+            </div>
+            <div class="flc-stat-card">
+              <span class="metric-label">Formula &amp; Inputs</span>
+              <code class="formula-code" id="scan-flc-formula">—</code>
+            </div>
+          </div>
+
+          <div class="methodology-panel" id="scan-flc-methodology">
+            <strong>Methodology Explanation:</strong> Until Tocklai Tea Research Institute confirms the official gravimetric-vision FLC weighting definition, this output is marked <strong>Provisional</strong> and demonstrates how per-class estimated masses feed into a configurable FLC equation. You can adjust the FLC class mapping in <strong>Regional Profiles &amp; FLC Config</strong>.
+          </div>
+
+          <div class="form-actions" style="justify-content:space-between;align-items:center;">
+            <button type="button" class="btn btn-secondary" data-nav-view="profiles">Configure FLC Formula</button>
+            <button type="button" class="btn btn-primary btn-lg" id="scan-save-receipt-btn" data-i18n="btnSaveSample">Save &amp; Generate Receipt</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- ====================================================
+           VIEW 3: MULTI-FRAME ACQUISITION WORKFLOW
+      ===================================================== -->
+      <section class="view-section no-print" id="view-multiframe">
+        <div class="notice-banner notice-warning">
+          <span class="banner-icon" aria-hidden="true">⚠</span>
+          <div>
+            <strong>Hardware Honesty Notice:</strong> Ordinary smartphone or webcam RGB sensors do <strong>not</strong> capture 850/940nm NIR bands. Only upload genuine NIR sensor captures into the experimental NIR slot.
+          </div>
+        </div>
+
+        <div class="multiframe-grid">
+          <!-- Frame 1: Standard -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">1. Standard Illumination</h2>
+                <p class="card-subtitle">Diffused white LED RGB frame</p>
+              </div>
+              <span class="tag tag-demo" id="mf-status-std">Missing</span>
+            </div>
+            <div class="mf-drop" id="mf-box-std">
+              <input type="file" id="mf-input-std" accept="image/*" hidden>
+              <div class="mf-placeholder" id="mf-ph-std">No frame loaded</div>
+              <img id="mf-img-std" class="is-hidden" alt="Standard illumination frame">
+            </div>
+            <div class="upload-toolbar">
+              <button type="button" class="btn btn-secondary btn-sm" id="mf-btn-std">Upload Standard Frame</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="mf-clear-std">Clear</button>
+            </div>
+            <div class="mf-metrics" id="mf-metrics-std">Awaiting image...</div>
+          </article>
+
+          <!-- Frame 2: Cross-Polarized -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">2. Cross-Polarized Illumination</h2>
+                <p class="card-subtitle">Glare-suppressed RGB frame</p>
+              </div>
+              <span class="tag tag-demo" id="mf-status-pol">Missing</span>
+            </div>
+            <div class="mf-drop" id="mf-box-pol">
+              <input type="file" id="mf-input-pol" accept="image/*" hidden>
+              <div class="mf-placeholder" id="mf-ph-pol">No frame loaded</div>
+              <img id="mf-img-pol" class="is-hidden" alt="Cross-polarized illumination frame">
+            </div>
+            <div class="upload-toolbar">
+              <button type="button" class="btn btn-secondary btn-sm" id="mf-btn-pol">Upload Cross-Polarized</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="mf-clear-pol">Clear</button>
+            </div>
+            <div class="mf-metrics" id="mf-metrics-pol">Awaiting image...</div>
+          </article>
+
+          <!-- Frame 3: Experimental NIR -->
+          <article class="card card-subtle">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">3. NIR Imaging (850/940nm)</h2>
+                <p class="card-subtitle">Experimental input slot only (hardware pending)</p>
+              </div>
+              <span class="tag tag-warning" id="mf-status-nir">Missing</span>
+            </div>
+            <div class="mf-drop" id="mf-box-nir">
+              <input type="file" id="mf-input-nir" accept="image/*" hidden>
+              <div class="mf-placeholder" id="mf-ph-nir">No NIR capture loaded</div>
+              <img id="mf-img-nir" class="is-hidden" alt="Experimental NIR capture">
+            </div>
+            <div class="upload-toolbar">
+              <button type="button" class="btn btn-secondary btn-sm" id="mf-btn-nir">Upload NIR Capture</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="mf-clear-nir">Clear</button>
+            </div>
+            <div class="mf-metrics" id="mf-metrics-nir">Channel missing — external NIR sensor required.</div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Channel Availability &amp; Feature Comparison</h2>
+              <p class="card-subtitle">Side-by-side comparison across loaded acquisition channels</p>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Capture Channel</th>
+                  <th>Status</th>
+                  <th>Avg RGB / Intensity</th>
+                  <th>Brightness</th>
+                  <th>Saturation</th>
+                  <th>Green %</th>
+                  <th>Brown/Yellow %</th>
+                  <th>Edge Contrast</th>
+                </tr>
+              </thead>
+              <tbody id="mf-comparison-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ====================================================
+           VIEW 4: CALIBRATION LABORATORY
+      ===================================================== -->
+      <section class="view-section no-print" id="view-calibration">
+        <div class="notice-banner notice-info">
+          <span class="banner-icon" aria-hidden="true">ℹ</span>
+          <div>
+            <strong>Pure-Class Reference Tray Calibration:</strong> Create genuine reference tray samples with known measured mass (g). No calibration data is fabricated. Least-squares regression reports MAE and R² only when enough independent samples exist (n ≥ 8 for validation split).
+          </div>
+        </div>
+
+        <div class="scanner-top-grid">
+          <!-- Create Reference Sample -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">A. Create Reference Tray Sample</h2>
+                <p class="card-subtitle">Log known-mass pure-class tray capture for regression calibration</p>
+              </div>
+              <span class="tag tag-active">Feature Extraction</span>
+            </div>
+
+            <form id="cal-form" novalidate>
+              <div class="upload-toolbar" style="margin-top:0;margin-bottom:0.75rem;">
+                <input type="file" id="cal-file-input" accept="image/*" hidden>
+                <button type="button" class="btn btn-secondary btn-sm" id="cal-upload-btn">Upload Tray Image</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="cal-synth-btn">Load Synthetic Tray Image</button>
+                <span class="file-inline-name" id="cal-img-status">No image selected</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="cal-ref-id">Reference Sample ID <span class="req">*</span></label>
+                  <div class="input-with-btn">
+                    <input type="text" id="cal-ref-id" required placeholder="REF-2026-001">
+                    <button type="button" class="btn btn-ghost btn-sm" id="cal-auto-id-btn">Auto</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="cal-ref-class">Reference Class <span class="req">*</span></label>
+                  <select id="cal-ref-class" required></select>
+                </div>
+
+                <div class="form-group">
+                  <label for="cal-actual-mass">Actual Measured Mass (g) <span class="req">*</span></label>
+                  <input type="number" id="cal-actual-mass" min="0.1" max="2000" step="0.1" required placeholder="e.g., 25.4">
+                </div>
+
+                <div class="form-group">
+                  <label for="cal-leaf-count">Annotated Leaves / Regions <span class="req">*</span></label>
+                  <input type="number" id="cal-leaf-count" min="1" max="5000" step="1" required placeholder="e.g., 18">
+                </div>
+
+                <div class="form-group">
+                  <label for="cal-lighting">Lighting Condition</label>
+                  <select id="cal-lighting">
+                    <option value="Standard Lab LED">Standard Lab LED</option>
+                    <option value="Cross-Polarized Rig">Cross-Polarized Rig</option>
+                    <option value="Natural Daylight">Natural Daylight</option>
+                    <option value="Field Shade">Field Shade</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="cal-method">Capture Method</label>
+                  <select id="cal-method">
+                    <option value="Standard RGB">Standard RGB</option>
+                    <option value="Cross-Polarized RGB">Cross-Polarized RGB</option>
+                    <option value="Experimental NIR Tray">Experimental NIR Tray</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-top:0.75rem;">
+                <label for="cal-notes">Calibration Notes</label>
+                <input type="text" id="cal-notes" placeholder="Scale model, tray distance, moisture notes">
+              </div>
+
+              <div id="cal-error" class="form-error is-hidden" role="alert"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Extract Features &amp; Add Reference Sample</button>
+              </div>
+            </form>
+          </article>
+
+          <!-- Calibration Model Panel -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">B. Least-Squares Calibration Model</h2>
+                <p class="card-subtitle">Transparent JavaScript OLS regression with honest small-sample checks</p>
+              </div>
+              <span class="tag tag-warning" id="cal-model-badge">Uncalibrated</span>
+            </div>
+
+            <div class="inline-actions" style="margin-bottom:0.9rem;">
+              <button type="button" class="btn btn-primary" id="cal-train-btn" data-i18n="btnTrainCal">Train Calibration Model</button>
+              <button type="button" class="btn btn-ghost" id="cal-reset-btn" data-i18n="btnResetCal">Reset Calibration</button>
+            </div>
+
+            <div id="cal-model-warning" class="notice-banner notice-warning" style="margin-bottom:0.9rem;">
+              <span class="banner-icon" aria-hidden="true">⚠</span>
+              <div id="cal-model-warning-text">No calibration model trained yet. Add reference samples to begin.</div>
+            </div>
+
+            <div class="metrics-grid metrics-grid-3" style="margin-bottom:0.9rem;">
+              <div class="metric-box">
+                <span class="metric-label">Samples (Train / Val)</span>
+                <strong class="metric-value-sm" id="cal-stat-counts">0 (0 / 0)</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Validation MAE</span>
+                <strong class="metric-value-sm" id="cal-stat-mae">N/A</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Validation R²</span>
+                <strong class="metric-value-sm" id="cal-stat-r2">N/A</strong>
+              </div>
+            </div>
+
+            <div class="heuristic-box" id="cal-coef-box">Coefficients: Not fitted yet.</div>
+
+            <div class="chart-wrapper" style="height:210px;margin-top:0.85rem;">
+              <canvas id="cal-scatter-chart"></canvas>
+            </div>
+          </article>
+        </div>
+
+        <!-- Reference Samples & Prediction Errors -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Reference Samples &amp; Regression Error Log</h2>
+              <p class="card-subtitle">Extracted HSV/area features and per-sample regression residuals</p>
+            </div>
+          </div>
+          <div id="cal-table-empty" class="empty-state">
+            No reference samples stored yet. Add pure-class tray samples above.
+          </div>
+          <div class="table-responsive is-hidden" id="cal-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ref ID</th>
+                  <th>Class</th>
+                  <th>Actual Mass</th>
+                  <th>Leaf Area %</th>
+                  <th>Green %</th>
+                  <th>Regions / Leaves</th>
+                  <th>Predicted / Error</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="cal-samples-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ====================================================
+           VIEW 5: CHALLENGE RECEIPT 2.0
+      ===================================================== -->
+      <section class="view-section" id="view-receipt">
+        <div class="receipt-toolbar-card card no-print">
+          <div class="receipt-toolbar-row">
+            <div class="form-group" style="min-width:260px;flex:1;">
+              <label for="rcpt-select-sample">Select Saved or Demo Sample for Receipt</label>
+              <select id="rcpt-select-sample"></select>
+            </div>
+            <div class="receipt-btn-group">
+              <button type="button" class="btn btn-secondary btn-sm" id="rcpt-open-verify-btn">Open Local Verification Page</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="rcpt-export-json-btn" data-i18n="btnExportJson">Export JSON</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="rcpt-export-html-btn" data-i18n="btnExportHtml">Export HTML</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="rcpt-print-btn" data-i18n="btnPrintReceipt">Print Receipt</button>
+              <button type="button" class="btn btn-primary btn-sm" id="rcpt-pdf-btn" data-i18n="btnDownloadPdf">Download PDF (Print)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="rcpt-empty" class="empty-state no-print is-hidden">
+          Select a sample or scan a new tea leaf sample to generate Challenge Receipt 2.0.
+        </div>
+
+        <article class="receipt-paper" id="printable-receipt">
+          <div class="receipt-header">
+            <div class="receipt-brand">
+              <div class="receipt-logo-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+                  <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+                </svg>
+              </div>
+              <div>
+                <div class="receipt-brand-name" data-i18n="rcptTitle">CHALLENGE RECEIPT 2.0</div>
+                <div class="receipt-brand-sub" data-i18n="rcptSubtitle">LeafVerity Gravimetric-Vision Quality Record</div>
+              </div>
+            </div>
+            <div class="receipt-id-block">
+              <span class="receipt-id-label" data-i18n="lblSampleId">SAMPLE ID</span>
+              <strong class="receipt-id-value" id="rcpt-id">—</strong>
+              <span class="receipt-timestamp" id="rcpt-ts">—</span>
+            </div>
+          </div>
+
+          <div class="receipt-grid-2">
+            <div>
+              <h3 class="receipt-block-title" data-i18n="rcptGrowerInfo">Grower &amp; Sample Details</h3>
+              <dl class="receipt-dl">
+                <div><dt data-i18n="lblGrowerName">Grower Name</dt><dd id="rcpt-grower">—</dd></div>
+                <div><dt data-i18n="lblGardenLocation">Garden Location</dt><dd id="rcpt-location">—</dd></div>
+                <div><dt data-i18n="lblHarvestDate">Harvest Date</dt><dd id="rcpt-date">—</dd></div>
+                <div><dt data-i18n="rcptWeight">Sample Weight</dt><dd id="rcpt-weight">—</dd></div>
+                <div><dt data-i18n="rcptModelVer">Model / Calibration Version</dt><dd id="rcpt-model-ver">—</dd></div>
+              </dl>
+
+              <h3 class="receipt-block-title" style="margin-top:1rem;">Image Features (Canvas API)</h3>
+              <dl class="receipt-dl">
+                <div><dt>Avg RGB</dt><dd id="rcpt-rgb">—</dd></div>
+                <div><dt>Brightness / Saturation</dt><dd id="rcpt-bright-sat">—</dd></div>
+                <div><dt>Green / Brown / BG %</dt><dd id="rcpt-pcts">—</dd></div>
+              </dl>
+            </div>
+
+            <div>
+              <h3 class="receipt-block-title" data-i18n="rcptClassMass">Class-Wise Estimated Mass</h3>
+              <table class="rcpt-mini-table">
+                <thead>
+                  <tr><th>Class</th><th>%</th><th>Mass (g)</th></tr>
+                </thead>
+                <tbody id="rcpt-mass-tbody"></tbody>
+              </table>
+
+              <h3 class="receipt-block-title" style="margin-top:0.9rem;" data-i18n="rcptFlcStatus">FLC Result / Provisional Status</h3>
+              <div class="receipt-flc-summary">
+                <div><span>Status</span><strong id="rcpt-flc-status">—</strong></div>
+                <div><span>Computed Index</span><strong id="rcpt-flc-index">—</strong></div>
+                <div><span data-i18n="rcptMethodology">Methodology</span><strong id="rcpt-methodology">—</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="receipt-images-row">
+            <div class="receipt-img-card">
+              <div class="frame-caption">Original Sample Image</div>
+              <img id="rcpt-orig-img" alt="Original sample image">
+            </div>
+            <div class="receipt-img-card">
+              <div class="frame-caption">Processed Segmentation Image</div>
+              <img id="rcpt-proc-img" alt="Processed segmentation image">
+            </div>
+            <div class="receipt-qr-box">
+              <div id="rcpt-qr-svg" class="qr-svg-wrap"></div>
+              <div class="qr-caption">
+                <strong>Scannable QR Verification</strong><br>
+                <span data-i18n="rcptQrNote">Scan QR or open local verification page (same browser profile only).</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Attached Factory Comparison (Visible when attached) -->
+          <div id="rcpt-factory-section" class="receipt-factory-box is-hidden">
+            <h3 class="receipt-block-title" data-i18n="rcptFactoryComp">Factory Comparison</h3>
+            <div class="rcpt-comp-grid">
+              <div><span>Factory Name / Date</span><strong id="rcpt-comp-factory-info">—</strong></div>
+              <div><span>Grower vs. Factory FLC</span><strong id="rcpt-comp-values">—</strong></div>
+              <div><span>Difference &amp; Grade Agreement</span><strong id="rcpt-comp-diff">—</strong></div>
+            </div>
+          </div>
+
+          <div class="receipt-disclaimer" data-i18n="rcptDisclaimer">
+            Prototype Disclaimer: Image features and gravimetric estimates are software prototype outputs. Not validated physical load-cell, NIR, or Tocklai laboratory measurements.
+          </div>
+        </article>
+      </section>
+
+      <!-- ====================================================
+           VIEW 6: FACTORY COMPARISON MODULE
+      ===================================================== -->
+      <section class="view-section no-print" id="view-comparison">
+        <div class="notice-banner notice-warning">
+          <span class="banner-icon" aria-hidden="true">ℹ</span>
+          <div>
+            <strong>Manual Factory Comparison:</strong> Enter hypothetical or observed Bought-Leaf Factory grading values manually. Differences are reported neutrally for transparent discussion without automated judgement.
+          </div>
+        </div>
+
+        <div class="comparison-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Grower vs. Factory Entry</h2>
+                <p class="card-subtitle">Load a saved sample or enter Grower and Factory figures manually</p>
+              </div>
+              <span class="tag tag-warning">Manual Input</span>
+            </div>
+
+            <form id="comp-form" novalidate>
+              <div class="form-group">
+                <label for="comp-sample-select">Attach to Sample (Optional)</label>
+                <select id="comp-sample-select">
+                  <option value="">-- Manual standalone comparison --</option>
+                </select>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="comp-grower-flc">Grower FLC Assessment (%) <span class="req">*</span></label>
+                  <input type="number" id="comp-grower-flc" min="0" max="100" step="0.1" value="62.0" required>
+                </div>
+                <div class="form-group">
+                  <label for="comp-grower-grade">Grower Grade</label>
+                  <select id="comp-grower-grade">
+                    <option value="Fine (A)">Fine (A)</option>
+                    <option value="Standard (B)">Standard (B)</option>
+                    <option value="Coarse (C)">Coarse (C)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="comp-factory-flc">Factory FLC Assessment (%) <span class="req">*</span></label>
+                  <input type="number" id="comp-factory-flc" min="0" max="100" step="0.1" placeholder="e.g., 54.5" required>
+                </div>
+                <div class="form-group">
+                  <label for="comp-factory-grade">Factory Grade</label>
+                  <select id="comp-factory-grade">
+                    <option value="Fine (A)">Fine (A)</option>
+                    <option value="Standard (B)" selected>Standard (B)</option>
+                    <option value="Coarse (C)">Coarse (C)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="comp-date">Assessment Date <span class="req">*</span></label>
+                  <input type="date" id="comp-date" required>
+                </div>
+                <div class="form-group">
+                  <label for="comp-factory-name">Factory Name (Optional)</label>
+                  <input type="text" id="comp-factory-name" placeholder="e.g., Upper Assam BLF #3">
+                </div>
+              </div>
+
+              <div id="comp-error" class="form-error is-hidden" role="alert"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" data-i18n="btnCalcComparison">Calculate Comparison</button>
+                <button type="button" class="btn btn-secondary is-hidden" id="comp-attach-btn" data-i18n="btnAttachReceipt">Attach to Receipt</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Comparison Analysis</h2>
+                <p class="card-subtitle">Neutral mathematical variance &amp; grade agreement check</p>
+              </div>
+            </div>
+
+            <div id="comp-empty" class="empty-state">
+              Enter a Factory FLC (%) and click <strong>Calculate Comparison</strong>.
+            </div>
+
+            <div id="comp-output" class="is-hidden">
+              <div class="metrics-grid metrics-grid-3" style="margin-bottom:0.9rem;">
+                <div class="metric-box">
+                  <span class="metric-label">Signed Difference</span>
+                  <strong class="metric-value-sm" id="comp-res-signed">—</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Absolute / pp Gap</span>
+                  <strong class="metric-value-sm" id="comp-res-abs">—</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Grade Agreement</span>
+                  <strong class="metric-value-sm" id="comp-res-agree">—</strong>
+                </div>
+              </div>
+              <div class="heuristic-box" id="comp-res-status" style="margin-bottom:0.9rem;"></div>
+              <div class="chart-wrapper" style="height:230px;">
+                <canvas id="comp-bar-chart"></canvas>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           VIEW 7: DATASET MANAGER
+      ===================================================== -->
+      <section class="view-section no-print" id="view-dataset">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Saved Sample Dataset Manager</h2>
+              <p class="card-subtitle">Search, filter, annotate, delete, or import/export persistent user samples</p>
+            </div>
+            <div class="inline-actions">
+              <input type="file" id="ds-import-input" accept="application/json,.json" hidden>
+              <button type="button" class="btn btn-secondary btn-sm" id="ds-import-btn" data-i18n="btnImportJson">Import JSON</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ds-export-json-btn" data-i18n="btnExportJson">Export JSON</button>
+              <button type="button" class="btn btn-primary btn-sm" id="ds-export-csv-btn" data-i18n="btnExportCsv">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="form-group">
+              <label for="ds-search-id">Search Sample ID / Grower</label>
+              <input type="text" id="ds-search-id" placeholder="Type Sample ID or grower name...">
+            </div>
+            <div class="form-group">
+              <label for="ds-filter-class">Filter by Class</label>
+              <select id="ds-filter-class">
+                <option value="">All Classes</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ds-filter-date">Filter by Harvest Date</label>
+              <input type="date" id="ds-filter-date">
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button type="button" class="btn btn-ghost btn-sm" id="ds-clear-filters-btn">Clear Filters</button>
+            </div>
+          </div>
+
+          <div id="ds-empty" class="empty-state">
+            No matching saved user samples found.
+          </div>
+
+          <div class="table-responsive is-hidden" id="ds-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sample ID</th>
+                  <th>Grower</th>
+                  <th>Harvest Date</th>
+                  <th>Weight (g)</th>
+                  <th>Dominant Class</th>
+                  <th>FLC Index</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ds-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ====================================================
+           VIEW 8: REGIONAL PROFILES & FLC PROTOCOL CONFIG
+      ===================================================== -->
+      <section class="view-section no-print" id="view-profiles">
+        <div class="scanner-top-grid">
+          <!-- Regional Profile Manager -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Regional Profile System</h2>
+                <p class="card-subtitle">Initial Assam profile + create custom regional profiles and verified benchmark references</p>
+              </div>
+              <span class="tag tag-active">Configurable</span>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0.9rem;">
+              <label for="prof-active-select">Active Regional Profile</label>
+              <select id="prof-active-select"></select>
+            </div>
+
+            <div id="prof-active-details" class="profile-detail-box"></div>
+
+            <hr class="divider">
+
+            <h3 class="sub-heading">Create New Regional Profile</h3>
+            <form id="prof-form" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="prof-name">Region Name <span class="req">*</span></label>
+                  <input type="text" id="prof-name" required placeholder="e.g., North Bengal / Dooars">
+                </div>
+                <div class="form-group">
+                  <label for="prof-version">Profile Version <span class="req">*</span></label>
+                  <input type="text" id="prof-version" required value="1.0-draft">
+                </div>
+                <div class="form-group">
+                  <label for="prof-proc">Reference Procedure</label>
+                  <input type="text" id="prof-proc" placeholder="e.g., Regional Cooperative Gravimetric Protocol">
+                </div>
+                <div class="form-group">
+                  <label for="prof-mapping">Class Mapping</label>
+                  <input type="text" id="prof-mapping" placeholder="e.g., Fine + Two Leaves & Bud -> Fine">
+                </div>
+                <div class="form-group">
+                  <label for="prof-bench-info">Verified Benchmark Info (Manual Entry)</label>
+                  <input type="text" id="prof-bench-info" placeholder="Only enter verified official data; do not invent prices">
+                </div>
+                <div class="form-group">
+                  <label for="prof-bench-src">Benchmark Source &amp; Date</label>
+                  <input type="text" id="prof-bench-src" placeholder="e.g., Tea Board Circular YYYY-MM-DD">
+                </div>
+              </div>
+              <div class="form-group" style="margin-top:0.75rem;">
+                <label for="prof-params">Assessment Parameters</label>
+                <input type="text" id="prof-params" placeholder="Tray weight range, lighting setup">
+              </div>
+              <div id="prof-error" class="form-error is-hidden" role="alert"></div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Regional Profile</button>
+              </div>
+            </form>
+          </article>
+
+          <!-- Configurable FLC Definition (Tocklai Consultation) -->
+          <article class="card card-concept">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">FLC Reference Definition Configuration</h2>
+                <p class="card-subtitle">Research configuration panel pending Tocklai Tea Research Institute confirmation</p>
+              </div>
+              <span class="tag tag-warning" id="cfg-flc-badge">Provisional</span>
+            </div>
+
+            <form id="flc-config-form" novalidate>
+              <div class="form-group">
+                <label for="cfg-protocol-name">Reference Protocol Name</label>
+                <input type="text" id="cfg-protocol-name" placeholder="e.g., Tocklai Standard FLC Protocol">
+              </div>
+
+              <div class="form-grid" style="margin-top:0.75rem;">
+                <div class="form-group">
+                  <label for="cfg-confirmed-select">Protocol Confirmation Status</label>
+                  <select id="cfg-confirmed-select">
+                    <option value="false">Unconfirmed (Mark FLC as Provisional)</option>
+                    <option value="true">Confirmed by Research Team (Experimental)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cfg-confirmed-date">Confirmation / Review Date</label>
+                  <input type="date" id="cfg-confirmed-date">
+                </div>
+              </div>
+
+              <h3 class="sub-heading">Class Weights in FLC Numerator (0.0 to 1.0)</h3>
+              <div id="cfg-class-weights" class="weights-grid"></div>
+
+              <div class="form-group" style="margin-top:0.75rem;">
+                <label for="cfg-notes">Tocklai Consultation / Methodology Notes</label>
+                <input type="text" id="cfg-notes">
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save FLC Configuration</button>
+              </div>
+            </form>
+          </article>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           VIEW 9: TECHNICAL MONITORING & WORKFLOW DIAGRAM
+      ===================================================== -->
+      <section class="view-section no-print" id="view-monitoring">
+        <div class="notice-banner notice-info">
+          <span class="banner-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>Truthful Engineering Status:</strong> Every module status below reflects its actual implementation state. No component is marked <strong>VALIDATED</strong> until physical field trials, laboratory ground-truthing, and Tocklai benchmarking are completed.
+          </div>
+        </div>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">System Component Status Matrix</h2>
+              <p class="card-subtitle">Allowed States: DESIGNED • PROTOTYPE • EXPERIMENTAL • NOT IMPLEMENTED • VALIDATED</p>
+            </div>
+          </div>
+          <div class="monitoring-grid" id="monitoring-grid"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">LeafVerity 2.0 Gravimetric-Vision System Workflow</h2>
+              <p class="card-subtitle">Proposed portable hardware + software architecture from field tray to QR Challenge Receipt</p>
+            </div>
+          </div>
+          <div class="workflow-diagram">
+            <div class="wf-node wf-hw">
+              <strong>1. Sample Weighing</strong>
+              <span>Load cell (Hardware Pending; Manual input in prototype)</span>
+            </div>
+            <div class="wf-sep">→</div>
+            <div class="wf-node wf-exp">
+              <strong>2. Multi-Frame Acquisition</strong>
+              <span>Standard + Cross-Polarized + Experimental 850/940nm NIR</span>
+            </div>
+            <div class="wf-sep">→</div>
+            <div class="wf-node wf-proto">
+              <strong>3. CV Preprocessing</strong>
+              <span>Canvas RGB/HSV, quality checks &amp; experimental segmentation</span>
+            </div>
+            <div class="wf-sep">→</div>
+            <div class="wf-node wf-exp">
+              <strong>4. Multi-Class &amp; Mass Allocation</strong>
+              <span>Manual / experimental class % → Per-class gram mass</span>
+            </div>
+            <div class="wf-sep">→</div>
+            <div class="wf-node wf-proto">
+              <strong>5. FLC Engine &amp; QR Receipt</strong>
+              <span>Configurable provisional FLC + Scannable QR Challenge Receipt 2.0</span>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div class="modal-backdrop is-hidden no-print" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="card-title" id="modal-title">Modal</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="modal-close-btn" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container no-print" id="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts (Classic defer scripts for 100% offline file:// compatibility) -->
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/qr.js"></script>
+  <script defer src="js/vision.js"></script>
+  <script defer src="js/calibration.js"></script>
+  <script defer src="js/charts.js"></script>
+  <script defer src="script.js"></script>
+</body>
+</html>

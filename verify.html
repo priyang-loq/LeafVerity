@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LeafVerity 2.0 – Local Receipt Verification</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .verify-shell { max-width: 820px; margin: 2rem auto; padding: 0 1rem 3rem; display: flex; flex-direction: column; gap: 1.15rem; }
+    .verify-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+    .verify-search-row { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: flex-end; }
+  </style>
+</head>
+<body>
+  <main class="verify-shell">
+    <header class="verify-header">
+      <div>
+        <h1 class="page-title">LeafVerity 2.0 – Local Receipt Verification</h1>
+        <p class="page-subtitle">Retrieves saved Challenge Receipt records from local browser storage</p>
+      </div>
+      <a href="index.html" class="btn btn-secondary btn-sm">← Back to LeafVerity 2.0</a>
+    </header>
+
+    <div class="notice-banner notice-warning">
+      <span class="banner-icon" aria-hidden="true">ℹ</span>
+      <div>
+        <strong>Local Browser Profile Verification Only:</strong> Because no remote verification server is deployed in this prototype, looking up a full receipt record by ID only works in the <strong>same browser profile</strong> where the sample was saved. If scanned on another device, the QR payload itself carries the summary fields (`ID`, `WT`, `FLC`, `DT`), which you can also paste below.
+      </div>
+    </div>
+
+    <article class="card">
+      <form id="verify-form" class="verify-search-row">
+        <div class="form-group" style="flex:1;min-width:240px;">
+          <label for="verify-input">Sample ID or Scanned QR Payload String</label>
+          <input type="text" id="verify-input" placeholder="e.g., LV-2026-01123 or LV2|ID:LV-2026-...">
+        </div>
+        <button type="submit" class="btn btn-primary">Verify Receipt</button>
+      </form>
+    </article>
+
+    <article class="card is-hidden" id="verify-result-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="v-title">Receipt Found</h2>
+          <p class="card-subtitle" id="v-subtitle">—</p>
+        </div>
+        <span class="tag tag-active" id="v-badge">Local Match</span>
+      </div>
+      <dl class="receipt-dl" id="v-details"></dl>
+      <div id="v-mass-wrap" style="margin-top:1rem;"></div>
+      <div class="receipt-disclaimer" style="margin-top:1rem;">
+        <strong>Prototype Verification Notice:</strong> Confirms local browser storage match or decoded QR summary only. Not a cryptographic server signature or laboratory certification.
+      </div>
+    </article>
+
+    <div class="empty-state is-hidden" id="verify-not-found">
+      No matching receipt found in this browser profile's local storage. Confirm the Sample ID or paste the full scanned QR text above.
+    </div>
+  </main>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/calibration.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const LV = window.LeafVerity;
+      const input = document.getElementById("verify-input");
+      const form = document.getElementById("verify-form");
+      const resultCard = document.getElementById("verify-result-card");
+      const notFound = document.getElementById("verify-not-found");
+
+      function esc(v) {
+        return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function lookup(rawQuery) {
+        const q = String(rawQuery || "").trim();
+        resultCard.classList.add("is-hidden");
+        notFound.classList.add("is-hidden");
+        if (!q) return;
+
+        // Parse QR payload if pasted (LV2|ID:...|WT:...)
+        let targetId = q;
+        let parsedQr = null;
+        if (q.startsWith("LV2|")) {
+          parsedQr = {};
+          q.split("|").slice(1).forEach((part) => {
+            const idx = part.indexOf(":");
+            if (idx > 0) parsedQr[part.slice(0, idx)] = part.slice(idx + 1);
+          });
+          if (parsedQr.ID) targetId = parsedQr.ID;
+        }
+
+        const rec = LV.Storage.getSampleById(targetId);
+        if (rec) {
+          resultCard.classList.remove("is-hidden");
+          document.getElementById("v-title").textContent = `Verified Local Record: ${rec.sampleId}`;
+          document.getElementById("v-subtitle").textContent = rec.isDemo
+            ? "Illustrative Demonstration Record (localStorage/built-in)"
+            : `Saved User Record • Timestamp: ${new Date(rec.timestamp).toLocaleString()}`;
+          document.getElementById("v-badge").textContent = rec.isDemo ? "Demo Record" : "Verified in Local Storage";
+          document.getElementById("v-badge").className = rec.isDemo ? "tag tag-warning" : "tag tag-active";
+
+          const flc = rec.flcResult || {};
+          document.getElementById("v-details").innerHTML = `
+            <div><dt>Grower Name</dt><dd>${esc(rec.growerName)}</dd></div>
+            <div><dt>Garden Location</dt><dd>${esc(rec.gardenLocation)}</dd></div>
+            <div><dt>Harvest Date</dt><dd>${esc(rec.harvestDate)}</dd></div>
+            <div><dt>Sample Weight</dt><dd>${Number(rec.sampleWeightG).toFixed(2)} g</dd></div>
+            <div><dt>Dominant Class</dt><dd>${esc(rec.dominantClass || "—")}</dd></div>
+            <div><dt>FLC Status / Index</dt><dd>${esc(flc.status || "Provisional")} — ${Number(flc.indexPct || 0).toFixed(1)}%</dd></div>
+            <div><dt>Model / Calibration</dt><dd>${esc(rec.modelVersion || "Experimental")} / ${esc(rec.calibrationVersion || "uncalibrated")}</dd></div>
+            ${rec.factoryComparison ? `<div><dt>Attached Factory Comparison</dt><dd>Factory ${rec.factoryComparison.factoryFlc.toFixed(1)}% (${rec.factoryComparison.signedDiff >= 0 ? "+" : ""}${rec.factoryComparison.signedDiff.toFixed(1)} pp)</dd></div>` : ""}
+          `;
+
+          const grav = rec.gravimetric || LV.Calibration.computeGravimetricAllocation(rec.sampleWeightG, rec.classProportions || {}, rec.proportionSource);
+          document.getElementById("v-mass-wrap").innerHTML = `
+            <h3 class="receipt-block-title">Class-Wise Estimated Mass</h3>
+            <table class="rcpt-mini-table">
+              <thead><tr><th>Class</th><th>%</th><th>Mass (g)</th></tr></thead>
+              <tbody>
+                ${LV.Storage.REFERENCE_CLASSES.map((c) => `<tr><td>${esc(c)}</td><td>${grav.proportions[c].toFixed(1)}%</td><td>${grav.masses[c].toFixed(2)} g</td></tr>`).join("")}
+              </tbody>
+            </table>
+          `;
+          return;
+        }
+
+        if (parsedQr) {
+          resultCard.classList.remove("is-hidden");
+          document.getElementById("v-title").textContent = `Decoded QR Payload Summary: ${parsedQr.ID || "Unknown"}`;
+          document.getElementById("v-subtitle").textContent = "Full record not found in this browser profile; displaying data decoded directly from QR string.";
+          document.getElementById("v-badge").textContent = "QR Payload Only";
+          document.getElementById("v-badge").className = "tag tag-warning";
+          document.getElementById("v-details").innerHTML = Object.entries(parsedQr)
+            .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
+            .join("");
+          document.getElementById("v-mass-wrap").innerHTML = "";
+          return;
+        }
+
+        notFound.classList.remove("is-hidden");
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const idParam = params.get("id");
+      if (idParam) {
+        input.value = idParam;
+        lookup(idParam);
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        lookup(input.value);
+      });
+    });
+  </script>
+</body>
+</html>
+
