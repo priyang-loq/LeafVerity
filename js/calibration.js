@@ -13,6 +13,12 @@
 
   const LV = (global.LeafVerity = global.LeafVerity || {});
 
+  function tr(key, vars, fallback) {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.t === "function") return I.t(key, vars);
+    return fallback || key;
+  }
+
   const CLASSES = [
     "Fine leaf",
     "Coarse leaf",
@@ -61,7 +67,7 @@
   function computeGravimetricAllocation(totalSampleMassG, rawProportions, proportionSource) {
     const totalMass = Number(totalSampleMassG);
     if (!Number.isFinite(totalMass) || totalMass <= 0) {
-      throw new Error("Total sample mass must be a positive number in grams.");
+      throw new Error(tr("calErrMassPositive", null, "Total sample mass must be a positive number in grams."));
     }
 
     const proportions = normalizeProportions(rawProportions);
@@ -184,17 +190,22 @@
 
     if (n < 4) {
       return {
+        isCalibrated: false,
         status: "Insufficient Data",
+        statusKey: "calStatusInsufficient",
         version: "uncalibrated",
         sampleCount: n,
         trainCount: 0,
         valCount: 0,
         modelType: "None",
+        modelTypeKey: "calModelNone",
         coefficients: null,
         metrics: { trainMae: null, valMae: null, valR2: null },
         predictions: [],
         trainedAt: new Date().toISOString(),
-        warning: `Only ${n} reference sample(s) available. At least 4 samples are required for an exploratory fit and 8+ independent samples for a validation split with MAE and R².`
+        warning: `Only ${n} reference sample(s) available. At least 4 samples are required for an exploratory fit and 8+ independent samples for a validation split with MAE and R².`,
+        warningKey: "calWarnLt4",
+        warningVars: { n }
       };
     }
 
@@ -205,17 +216,22 @@
       const coef = fitOLS(X, y);
       if (!coef) {
         return {
+          isCalibrated: false,
           status: "Insufficient Data",
+          statusKey: "calStatusInsufficient",
           version: "uncalibrated",
           sampleCount: n,
           trainCount: n,
           valCount: 0,
           modelType: "OLS Failed (Zero Variance)",
+          modelTypeKey: "calModelZeroVar",
           coefficients: null,
           metrics: { trainMae: null, valMae: null, valR2: null },
           predictions: [],
           trainedAt: new Date().toISOString(),
-          warning: "Reference samples have identical area features, preventing least-squares inversion. Add diverse tray weights/coverage."
+          warning: "Reference samples have identical area features, preventing least-squares inversion. Add diverse tray weights/coverage.",
+          warningKey: "calWarnZeroVar",
+          warningVars: {}
         };
       }
 
@@ -225,18 +241,22 @@
         refId: s.refId,
         refClass: s.refClass,
         split: "Train (Exploratory)",
+        splitKey: "calSplitTrainExp",
         actualG: Number(s.actualMassG.toFixed(2)),
         predictedG: preds[idx],
         errorG: Number((preds[idx] - s.actualMassG).toFixed(2))
       }));
 
       return {
+        isCalibrated: false,
         status: "Exploratory Fit (Tiny Dataset)",
+        statusKey: "calStatusExploratory",
         version: `exp-ols-n${n}`,
         sampleCount: n,
         trainCount: n,
         valCount: 0,
         modelType: "1-Feature OLS: Mass ~ Intercept + LeafArea%",
+        modelTypeKey: "calModel1F",
         coefficients: {
           intercept: Number(coef[0].toFixed(4)),
           leafAreaPct: Number(coef[1].toFixed(4))
@@ -244,7 +264,9 @@
         metrics: { trainMae: mae, valMae: null, valR2: null },
         predictions: predictionRows,
         trainedAt: new Date().toISOString(),
-        warning: `Dataset size (${n}) is under 8 samples. Only exploratory in-sample MAE is shown; validation R² is omitted because tiny datasets cannot verify generalization.`
+        warning: `Dataset size (${n}) is under 8 samples. Only exploratory in-sample MAE is shown; validation R² is omitted because tiny datasets cannot verify generalization.`,
+        warningKey: "calWarnTiny",
+        warningVars: { n }
       };
     }
 
@@ -281,17 +303,22 @@
 
     if (!coef) {
       return {
+        isCalibrated: false,
         status: "Insufficient Data",
+        statusKey: "calStatusInsufficient",
         version: "uncalibrated",
         sampleCount: n,
         trainCount: trainSet.length,
         valCount: valSet.length,
         modelType: "OLS Singular Matrix",
+        modelTypeKey: "calModelSingular",
         coefficients: null,
         metrics: { trainMae: null, valMae: null, valR2: null },
         predictions: [],
         trainedAt: new Date().toISOString(),
-        warning: "Training features lack distinct variation (identical images/coverage). Capture varied reference tray samples."
+        warning: "Training features lack distinct variation (identical images/coverage). Capture varied reference tray samples.",
+        warningKey: "calWarnSingular",
+        warningVars: {}
       };
     }
 
@@ -308,6 +335,7 @@
         refId: s.refId,
         refClass: s.refClass,
         split: "Validation",
+        splitKey: "calSplitVal",
         actualG: Number(s.actualMassG.toFixed(2)),
         predictedG: valPreds[i],
         errorG: Number((valPreds[i] - s.actualMassG).toFixed(2))
@@ -316,6 +344,7 @@
         refId: s.refId,
         refClass: s.refClass,
         split: "Train",
+        splitKey: "calSplitTrain",
         actualG: Number(s.actualMassG.toFixed(2)),
         predictedG: trainPreds[i],
         errorG: Number((trainPreds[i] - s.actualMassG).toFixed(2))
@@ -333,8 +362,12 @@
           leafAreaPct: Number(coef[1].toFixed(4))
         };
 
+    const isLowR2 = valMetrics.r2 !== null && valMetrics.r2 < 0.5;
+
     return {
+      isCalibrated: true,
       status: "Calibrated (Lab Prototype OLS)",
+      statusKey: "calStatusCalibrated",
       version: `ols-v1-n${n}`,
       sampleCount: n,
       trainCount: trainSet.length,
@@ -342,6 +375,7 @@
       modelType: useTwoFeatures
         ? "2-Feature OLS: Mass ~ Intercept + LeafArea% + Green%"
         : "1-Feature OLS (Collinear Green%): Mass ~ Intercept + LeafArea%",
+      modelTypeKey: useTwoFeatures ? "calModel2F" : "calModel1FCollinear",
       coefficients: coefObj,
       metrics: {
         trainMae: trainMetrics.mae,
@@ -350,10 +384,11 @@
       },
       predictions: predictionRows,
       trainedAt: new Date().toISOString(),
-      warning:
-        valMetrics.r2 !== null && valMetrics.r2 < 0.5
-          ? "Validation R² is low (< 0.50). Add more controlled reference tray samples across lighting conditions."
-          : "Prototype least-squares fit computed on user-provided tray samples. Physical field validation still required."
+      warning: isLowR2
+        ? "Validation R² is low (< 0.50). Add more controlled reference tray samples across lighting conditions."
+        : "Prototype least-squares fit computed on user-provided tray samples. Physical field validation still required.",
+      warningKey: isLowR2 ? "calWarnLowR2" : "calWarnPrototypeFit",
+      warningVars: {}
     };
   }
 
@@ -394,29 +429,40 @@
     const formulaText = activeTerms.length
       ? `[ ${activeTerms.join(" + ")} ] / ${totalMass.toFixed(2)}g × 100`
       : "No fine-leaf classes selected in FLC configuration.";
+    const formulaKey = activeTerms.length ? null : "flcFormulaEmpty";
 
     if (!cfg.confirmed) {
       return {
         status: "Provisional (Pending Tocklai Confirmation)",
+        statusKey: "flcStatusProvisional",
         confirmed: false,
         indexPct: computedIndex,
         weightedFineMassG: Number(weightedFineMass.toFixed(2)),
         totalMassG: totalMass,
         formula: formulaText,
+        formulaKey,
         protocolName: cfg.protocolName || "Pending Tocklai Consultation",
-        note: "FLC is marked PROVISIONAL. Class-wise mass estimates are active, but official Tocklai reference weighting/definition has not yet been confirmed."
+        protocolKey: cfg.protocolName ? null : "flcProtoFallbackPending",
+        note: "FLC is marked PROVISIONAL. Class-wise mass estimates are active, but official Tocklai reference weighting/definition has not yet been confirmed.",
+        noteKey: "flcNoteProvisional",
+        noteVars: {}
       };
     }
 
     return {
       status: "Research-Configured (Experimental)",
+      statusKey: "flcStatusConfigured",
       confirmed: true,
       indexPct: computedIndex,
       weightedFineMassG: Number(weightedFineMass.toFixed(2)),
       totalMassG: totalMass,
       formula: formulaText,
+      formulaKey,
       protocolName: cfg.protocolName || "Research-Configured Protocol",
-      note: `Computed from class-wise estimated mass under configured protocol (${cfg.protocolName}). Pending real-world factory & lab validation.`
+      protocolKey: cfg.protocolName ? null : "flcProtoFallbackConfigured",
+      note: `Computed from class-wise estimated mass under configured protocol (${cfg.protocolName}). Pending real-world factory & lab validation.`,
+      noteKey: "flcNoteConfigured",
+      noteVars: { name: cfg.protocolName || "Research-Configured Protocol" }
     };
   }
 

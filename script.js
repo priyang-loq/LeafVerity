@@ -10,6 +10,50 @@
   const LV = window.LeafVerity;
   const { Storage, I18n, Vision, Calibration, QR, Charts } = LV;
 
+  function fmtNum(val, decimals, lang) {
+    return I18n.formatNumber(val, decimals, lang);
+  }
+
+  function fmtInt(val, lang) {
+    if (val === null || val === undefined || (typeof val === "string" && val.trim() === "")) return "";
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "";
+    return I18n.formatNumber(Math.round(n), undefined, lang);
+  }
+
+  function fmtDigits(str, lang) {
+    return I18n.localizeDigits(str, lang);
+  }
+
+  function fmtDate(iso, lang) {
+    return I18n.formatDateDisplay(iso, lang);
+  }
+
+  function fmtSigned(val, decimals, lang) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "";
+    const absFixed = Math.abs(n).toFixed(typeof decimals === "number" ? decimals : 0);
+    if (Number(absFixed) === 0) return fmtDigits(`+${absFixed}`, lang);
+    return n > 0 ? fmtDigits(`+${absFixed}`, lang) : fmtDigits(`-${absFixed}`, lang);
+  }
+
+  function updateThresholdReadout(lang) {
+    if (el["scan-threshold-val"] && el["scan-threshold"]) {
+      el["scan-threshold-val"].textContent = `${fmtInt(el["scan-threshold"].value, lang)}%`;
+    }
+  }
+
+  function updateCalImageStatus(lang) {
+    if (!el["cal-img-status"]) return;
+    if (!state.calImage || !state.calImage.img) {
+      el["cal-img-status"].textContent = I18n.t("calImgNone", lang);
+      return;
+    }
+    const { name, img } = state.calImage;
+    const dims = fmtDigits(`${img.naturalWidth}×${img.naturalHeight}`, lang);
+    el["cal-img-status"].textContent = `${name} (${dims} ${I18n.t("unitPx", lang)})`;
+  }
+
   const VIEW_TITLE_KEYS = {
     dashboard: "navDashboard",
     scanner: "navScanner",
@@ -22,9 +66,85 @@
     monitoring: "navMonitoring"
   };
 
-  function updatePageHeaderTitle(view) {
-    const key = VIEW_TITLE_KEYS[view];
-    el["page-title"].textContent = key ? I18n.t(key) : "LeafVerity 2.0";
+  const VIEW_SUBTITLE_KEYS = {
+    dashboard: "dashHeroDesc",
+    scanner: "scanSub",
+    multiframe: "mfSub",
+    calibration: "calSub",
+    receipt: "rcptViewSub",
+    comparison: "compSub",
+    dataset: "dsSub",
+    profiles: "profSub",
+    monitoring: "monSub"
+  };
+
+  const MODEL_TYPE_KEY_MAP = {
+    "None": "calModelNone",
+    "OLS Failed (Zero Variance)": "calModelZeroVar",
+    "1-Feature OLS: Mass ~ Intercept + LeafArea%": "calModel1F",
+    "1-Feature OLS (Collinear Green%): Mass ~ Intercept + LeafArea%": "calModel1FCollinear",
+    "2-Feature OLS: Mass ~ Intercept + LeafArea% + Green%": "calModel2F",
+    "OLS Singular Matrix": "calModelSingular"
+  };
+
+  function updatePageHeader(view) {
+    const titleKey = VIEW_TITLE_KEYS[view];
+    el["page-title"].textContent = titleKey ? I18n.t(titleKey) : I18n.t("brandName");
+    if (el["page-subtitle"]) {
+      const subKey = VIEW_SUBTITLE_KEYS[view];
+      el["page-subtitle"].textContent = subKey ? I18n.t(subKey) : "";
+    }
+  }
+
+  function formatFormulaForDisplay(formula, lang) {
+    if (!formula) return "";
+    const active = I18n.getLang(lang);
+    const str = String(formula);
+    if (active === "en") return str;
+    const direct = I18n.translateDemoText(str, active);
+    if (direct !== str) return fmtDigits(direct, active);
+    let out = str;
+    const ordered = [...Storage.REFERENCE_CLASSES].sort((a, b) => b.length - a.length);
+    ordered.forEach((cls) => {
+      out = out.split(cls).join(I18n.translateClassName(cls, active));
+    });
+    return fmtDigits(out, active);
+  }
+
+  function formatModelWarning(model) {
+    if (!model) return I18n.t("calWarningEmpty");
+    if (model.warningKey && I18n.hasKey(model.warningKey)) {
+      const vars = model.warningVars && typeof model.warningVars === "object"
+        ? { ...model.warningVars }
+        : model.warningVars;
+      if (vars && vars.n !== undefined && Number.isFinite(Number(vars.n))) {
+        vars.n = Number(vars.n);
+      }
+      return I18n.t(model.warningKey, vars);
+    }
+    if (!model.warning) return I18n.t("calWarningAddMore");
+    const w = String(model.warning);
+    if (w.startsWith("No calibration model trained yet")) return I18n.t("calWarningEmpty");
+    if (w.startsWith("Calibration model reset")) return I18n.t("calWarningReset");
+    if (w.startsWith("Add pure-class reference samples")) return I18n.t("calWarningAddMore");
+    if (w.includes("identical area features")) return I18n.t("calWarnZeroVar");
+    if (w.includes("lack distinct variation")) return I18n.t("calWarnSingular");
+    if (w.includes("Validation R² is low")) return I18n.t("calWarnLowR2");
+    if (w.includes("Prototype least-squares fit")) return I18n.t("calWarnPrototypeFit");
+    const mLt4 = w.match(/^Only (\d+) reference sample/);
+    if (mLt4) return I18n.t("calWarnLt4", { n: Number(mLt4[1]) });
+    const mTiny = w.match(/^Dataset size \((\d+)\) is under 8/);
+    if (mTiny) return I18n.t("calWarnTiny", { n: Number(mTiny[1]) });
+    return w;
+  }
+
+  function formatModelType(model) {
+    if (!model) return I18n.t("calModelNone");
+    if (model.modelTypeKey && I18n.hasKey(model.modelTypeKey)) {
+      return I18n.t(model.modelTypeKey);
+    }
+    const key = MODEL_TYPE_KEY_MAP[model.modelType];
+    return key ? I18n.t(key) : (model.modelType || I18n.t("calModelNone"));
   }
 
   const state = {
@@ -138,10 +258,14 @@
     el["lang-select"].value = lang;
     el["mobile-lang-select"].value = lang;
     I18n.applyTranslations(lang);
-    updatePageHeaderTitle(state.activeView);
+    updatePageHeader(state.activeView);
+    updateThresholdReadout(lang);
 
+    populateClassDropdowns();
+    buildClassProportionInputs();
     renderDashboard();
-    renderMultiFrameTable();
+    renderMultiFrameUi();
+    updateCalImageStatus(lang);
     renderCalibrationLab();
     renderProfilesAndFlcConfig();
     renderMonitoring();
@@ -152,23 +276,32 @@
 
   function populateClassDropdowns() {
     const classes = Storage.REFERENCE_CLASSES;
+    const lang = I18n.getLang();
     [el["scan-ref-class"], el["cal-ref-class"]].forEach((sel) => {
+      const prev = sel.value;
       sel.innerHTML = "";
       classes.forEach((c) => {
         const opt = document.createElement("option");
         opt.value = c;
-        opt.textContent = c;
+        opt.textContent = I18n.translateClassName(c, lang);
         sel.appendChild(opt);
       });
+      if (prev && classes.includes(prev)) sel.value = prev;
     });
 
-    el["ds-filter-class"].innerHTML = `<option value="">All Classes</option>`;
+    const prevFilter = el["ds-filter-class"].value;
+    el["ds-filter-class"].innerHTML = "";
+    const allOpt = document.createElement("option");
+    allOpt.value = "";
+    allOpt.textContent = I18n.t("dsAllClasses", lang);
+    el["ds-filter-class"].appendChild(allOpt);
     classes.forEach((c) => {
       const opt = document.createElement("option");
       opt.value = c;
-      opt.textContent = c;
+      opt.textContent = I18n.translateClassName(c, lang);
       el["ds-filter-class"].appendChild(opt);
     });
+    if (prevFilter && classes.includes(prevFilter)) el["ds-filter-class"].value = prevFilter;
   }
 
   function initDefaultDatesAndIds() {
@@ -216,11 +349,28 @@
       el["lang-select"].value = val;
       el["mobile-lang-select"].value = val;
       I18n.applyTranslations(val);
-      updatePageHeaderTitle(state.activeView);
+      updatePageHeader(state.activeView);
+      populateClassDropdowns();
       buildClassProportionInputs();
+      updateThresholdReadout(val);
+      if (state.visionOutput) renderVisionResults();
       if (state.gravimetricOutput) updateGravimetricAndFlc();
-      if (state.currentReceiptId) renderReceipt(Storage.getSampleById(state.currentReceiptId));
-      showToast(val === "as" ? "ভাষা অসমীয়ালৈ সলনি কৰা হ'ল।" : "Language switched to English.");
+      renderDashboard();
+      renderMultiFrameUi();
+      updateCalImageStatus(val);
+      renderCalibrationLab();
+      refreshReceiptSelector();
+      if (state.currentReceiptId) {
+        renderReceipt(Storage.getSampleById(state.currentReceiptId));
+      }
+      refreshComparisonSelector();
+      if (state.lastComparison) {
+        renderComparisonResult();
+      }
+      renderDatasetManager();
+      renderProfilesAndFlcConfig(true);
+      renderMonitoring();
+      showToast(I18n.t("toastLangSwitched", val));
     };
     el["lang-select"].addEventListener("change", (e) => onLangChange(e.target.value));
     el["mobile-lang-select"].addEventListener("change", (e) => onLangChange(e.target.value));
@@ -257,7 +407,7 @@
     });
 
     el["scan-threshold"].addEventListener("input", () => {
-      el["scan-threshold-val"].textContent = `${el["scan-threshold"].value}%`;
+      updateThresholdReadout();
       if (state.activeFrameIdx >= 0 && state.uploadedFrames[state.activeFrameIdx]) {
         runScannerVisionPipeline(false);
       }
@@ -301,14 +451,7 @@
       document.getElementById(`mf-clear-${ch}`).addEventListener("click", () => {
         state.multiFrames[ch] = null;
         document.getElementById(`mf-input-${ch}`).value = "";
-        document.getElementById(`mf-img-${ch}`).classList.add("is-hidden");
-        document.getElementById(`mf-ph-${ch}`).classList.remove("is-hidden");
-        const st = document.getElementById(`mf-status-${ch}`);
-        st.textContent = "Missing";
-        st.className = ch === "nir" ? "tag tag-warning" : "tag tag-demo";
-        document.getElementById(`mf-metrics-${ch}`).textContent =
-          ch === "nir" ? "Channel missing — external NIR sensor required." : "Awaiting image...";
-        renderMultiFrameTable();
+        renderMultiFrameUi();
       });
     });
 
@@ -367,8 +510,8 @@
     // Profiles & FLC config
     el["prof-active-select"].addEventListener("change", (e) => {
       Storage.setActiveProfileId(e.target.value);
-      renderProfilesAndFlcConfig();
-      showToast("Active regional profile updated.");
+      renderProfilesAndFlcConfig(true);
+      showToast(I18n.t("toastProfileUpdated"));
     });
     el["prof-form"].addEventListener("submit", handleCreateProfile);
     el["flc-config-form"].addEventListener("submit", handleSaveFlcConfig);
@@ -404,7 +547,7 @@
       s.classList.toggle("is-active", s.id === `view-${view}`);
     });
 
-    updatePageHeaderTitle(view);
+    updatePageHeader(view);
 
     if (view === "dashboard") renderDashboard();
     if (view === "calibration") renderCalibrationLab();
@@ -442,20 +585,22 @@
     const calSamples = Storage.getCalibrationSamples();
     const model = Storage.getCalibrationModel();
 
-    el["dash-user-count"].textContent = String(userSamples.length);
-    el["dash-demo-count-note"].textContent = `+ ${demoSamples.length} illustrative demo records (separated)`;
-    el["dash-cal-count"].textContent = String(calSamples.length);
-    el["dash-class-count"].textContent = String(Storage.REFERENCE_CLASSES.length);
+    el["dash-user-count"].textContent = fmtInt(userSamples.length);
+    el["dash-demo-count-note"].textContent = I18n.t("dashDemoCountNote", { count: demoSamples.length });
+    el["dash-cal-count"].textContent = fmtInt(calSamples.length);
+    el["dash-class-count"].textContent = fmtInt(Storage.REFERENCE_CLASSES.length);
 
     if (userSamples.length > 0) {
       const avgWt = userSamples.reduce((a, s) => a + Number(s.sampleWeightG || 0), 0) / userSamples.length;
-      el["dash-avg-weight"].textContent = `${avgWt.toFixed(1)} g`;
+      el["dash-avg-weight"].textContent = `${fmtNum(avgWt, 1)} ${I18n.t("unitG")}`;
     } else {
-      el["dash-avg-weight"].textContent = "—";
+      el["dash-avg-weight"].textContent = I18n.t("commonDash");
     }
 
-    el["dash-cal-status"].textContent = model.status || "Uncalibrated";
-    el["dash-cal-meta"].textContent = model.sampleCount > 0 ? `${model.sampleCount} reference sample(s)` : "Requires reference tray samples";
+    el["dash-cal-status"].textContent = I18n.translateModelStatus(model.status || "Uncalibrated");
+    el["dash-cal-meta"].textContent = model.sampleCount > 0
+      ? I18n.t("dashCalMetaCount", { count: Number(model.sampleCount) })
+      : I18n.t("dashCalMetaEmpty");
 
     // Class-wise mass distribution: real user data if available, otherwise clearly labeled demo preview
     const massTotals = {};
@@ -473,12 +618,12 @@
     });
 
     if (userSamples.length > 0) {
-      el["dash-mass-chart-sub"].textContent = "Aggregated from saved user-entered samples";
-      el["dash-mass-source-tag"].textContent = "User Data";
+      el["dash-mass-chart-sub"].textContent = I18n.t("dashMassChartSubUser");
+      el["dash-mass-source-tag"].textContent = I18n.t("commonUserData");
       el["dash-mass-source-tag"].className = "tag tag-active";
     } else {
-      el["dash-mass-chart-sub"].textContent = "No user samples yet — showing illustrative demo distribution";
-      el["dash-mass-source-tag"].textContent = "Demo Preview";
+      el["dash-mass-chart-sub"].textContent = I18n.t("dashMassChartSubDemo");
+      el["dash-mass-source-tag"].textContent = I18n.t("commonDemoPreview");
       el["dash-mass-source-tag"].className = "tag tag-warning";
     }
 
@@ -497,18 +642,26 @@
       el["dash-user-tbody"].innerHTML = "";
       userSamples.slice(0, 8).forEach((s) => {
         const tr = document.createElement("tr");
-        const flcText = s.flcResult ? `${s.flcResult.indexPct.toFixed(1)}% (${s.flcResult.confirmed ? "Configured" : "Provisional"})` : "Provisional";
+        const statusLabel = s.flcResult && s.flcResult.confirmed
+          ? I18n.t("commonConfigured")
+          : I18n.t("commonProvisional");
+        const flcText = s.flcResult
+          ? `${fmtNum(s.flcResult.indexPct, 1)}% (${statusLabel})`
+          : I18n.t("commonProvisional");
+        const domClassText = s.dominantClass
+          ? I18n.translateClassName(s.dominantClass)
+          : I18n.t("commonDash");
         tr.innerHTML = `
           <td><strong>${esc(s.sampleId)}</strong></td>
           <td>${esc(s.growerName)}</td>
-          <td>${Number(s.sampleWeightG).toFixed(1)} g</td>
-          <td>${esc(s.dominantClass || "—")}</td>
+          <td>${fmtNum(s.sampleWeightG, 1)} ${esc(I18n.t("unitG"))}</td>
+          <td>${esc(domClassText)}</td>
           <td>${esc(flcText)}</td>
-          <td>${esc(s.harvestDate)}</td>
+          <td>${esc(fmtDate(s.harvestDate))}</td>
           <td>
             <div class="table-actions">
-              <button type="button" class="btn btn-secondary btn-sm btn-open-rcpt">Receipt</button>
-              <button type="button" class="btn btn-ghost btn-sm btn-open-comp">Compare</button>
+              <button type="button" class="btn btn-secondary btn-sm btn-open-rcpt">${esc(I18n.t("btnReceipt"))}</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-open-comp">${esc(I18n.t("btnCompare"))}</button>
             </div>
           </td>
         `;
@@ -530,14 +683,14 @@
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td><strong>${esc(d.sampleId)}</strong></td>
-        <td>${esc(d.growerName)}</td>
-        <td>${esc(d.gardenLocation)}</td>
-        <td>${Number(d.sampleWeightG).toFixed(1)} g</td>
-        <td>${esc(d.dominantClass)}</td>
-        <td>${Number(d.flcResult.indexPct).toFixed(1)}% (Provisional)</td>
+        <td>${esc(I18n.translateDemoText(d.growerName))}</td>
+        <td>${esc(I18n.translateDemoText(d.gardenLocation))}</td>
+        <td>${fmtNum(d.sampleWeightG, 1)} ${esc(I18n.t("unitG"))}</td>
+        <td>${esc(I18n.translateClassName(d.dominantClass))}</td>
+        <td>${esc(I18n.t("dashDemoProvIndexCell", { pct: fmtNum(d.flcResult.indexPct, 1) }))}</td>
         <td>
           <div class="table-actions">
-            <button type="button" class="btn btn-secondary btn-sm btn-demo-rcpt">Preview Receipt</button>
+            <button type="button" class="btn btn-secondary btn-sm btn-demo-rcpt">${esc(I18n.t("btnPreviewReceipt"))}</button>
           </div>
         </td>
       `;
@@ -570,7 +723,7 @@
       state.uploadedFrames = loaded;
       state.activeFrameIdx = 0;
       renderFrameThumbStrip();
-      showToast(`${loaded.length} image frame(s) loaded for preprocessing.`);
+      showToast(I18n.t("toastFramesLoaded", { count: loaded.length }));
     }
   }
 
@@ -585,9 +738,14 @@
     }];
     state.activeFrameIdx = 0;
     renderFrameThumbStrip();
-    if (!el["scan-grower"].value.trim()) el["scan-grower"].value = "B. Kalita (Demo Test)";
-    if (!el["scan-location"].value.trim()) el["scan-location"].value = "Jorhat Block 3, Assam";
+    if (!el["scan-grower"].value.trim()) {
+      el["scan-grower"].value = I18n.translateDemoText("B. Kalita (Demo Test)");
+    }
+    if (!el["scan-location"].value.trim()) {
+      el["scan-location"].value = I18n.translateDemoText("Jorhat Block 3, Assam");
+    }
     runScannerVisionPipeline(true);
+    showToast(I18n.t("toastFramesLoaded", { count: 1 }));
   }
 
   function renderFrameThumbStrip() {
@@ -618,17 +776,69 @@
     });
   }
 
+  function renderVisionResults() {
+    const visionOut = state.visionOutput;
+    if (!visionOut) return;
+    const threshold = parseInt(el["scan-threshold"].value, 10) || 22;
+
+    // Render Side-by-Side Images
+    el["scan-vision-empty"].classList.add("is-hidden");
+    el["scan-vision-results"].classList.remove("is-hidden");
+    el["scan-orig-img"].src = visionOut.originalDataUrl;
+    el["scan-proc-img"].src = visionOut.processedDataUrl;
+
+    const origCap = el["scan-orig-img"].previousElementSibling;
+    if (origCap) {
+      origCap.textContent = I18n.t("scanCapOriginal", { res: fmtDigits(visionOut.features.originalResolution) });
+    } else if (el["scan-orig-res"]) {
+      el["scan-orig-res"].textContent = fmtDigits(visionOut.features.originalResolution);
+    }
+
+    const procCap = el["scan-proc-img"].previousElementSibling;
+    if (procCap) {
+      procCap.textContent = I18n.t("scanCapOverlay", { thresh: fmtInt(threshold) });
+    } else if (el["scan-proc-thresh"]) {
+      el["scan-proc-thresh"].textContent = fmtInt(threshold);
+    }
+
+    // Quality Checks (re-renderable via key/vars with fallback to label/detail)
+    el["scan-quality-checks"].innerHTML = visionOut.qualityChecks
+      .map((qc) => {
+        const label = qc.labelKey && I18n.hasKey(qc.labelKey)
+          ? I18n.t(qc.labelKey)
+          : qc.label;
+        const detail = qc.detailKey && I18n.hasKey(qc.detailKey)
+          ? I18n.t(qc.detailKey, qc.detailVars)
+          : qc.detail;
+        return `<div class="qc-item qc-${qc.status}"><strong>${esc(label)}</strong><span>${esc(detail)}</span></div>`;
+      })
+      .join("");
+
+    // Extracted Features
+    const f = visionOut.features;
+    el["scan-rgb-swatch"].style.backgroundColor = `rgb(${f.avgR}, ${f.avgG}, ${f.avgB})`;
+    el["scan-avg-rgb"].textContent = `${fmtInt(f.avgR)}, ${fmtInt(f.avgG)}, ${fmtInt(f.avgB)}`;
+    el["scan-bright-sat"].textContent = `${fmtNum(f.brightnessPct)}% / ${fmtNum(f.saturationPct)}%`;
+    el["scan-regions"].textContent = I18n.t("scanRegionsVal", {
+      count: Number(f.regionCount),
+      area: Number(f.meanRegionAreaPx)
+    });
+    el["scan-green-pct"].textContent = `${fmtNum(f.greenPct, 1)}%`;
+    el["scan-brown-pct"].textContent = `${fmtNum(f.brownPct, 1)}%`;
+    el["scan-bg-pct"].textContent = `${fmtNum(f.backgroundPct, 1)}%`;
+  }
+
   function runScannerVisionPipeline(resetProportions) {
     hideError(el["scanner-error"]);
 
     if (state.activeFrameIdx < 0 || !state.uploadedFrames[state.activeFrameIdx]) {
-      showError(el["scanner-error"], "Please upload at least one tea leaf image (or load a synthetic tray).");
+      showError(el["scanner-error"], I18n.t("errUploadLeafImage"));
       return;
     }
 
     const weightVal = parseFloat(el["scan-weight"].value);
     if (!Number.isFinite(weightVal) || weightVal <= 0 || weightVal > 5000) {
-      showError(el["scanner-error"], "Please enter a valid positive sample weight in grams (0.5 – 5000 g).");
+      showError(el["scanner-error"], I18n.t("errInvalidWeight"));
       return;
     }
 
@@ -637,34 +847,10 @@
     const visionOut = Vision.processImage(frame.img, threshold);
     state.visionOutput = visionOut;
 
-    // Render Side-by-Side Images
-    el["scan-vision-empty"].classList.add("is-hidden");
-    el["scan-vision-results"].classList.remove("is-hidden");
-    el["scan-orig-res"].textContent = visionOut.features.originalResolution;
-    el["scan-orig-img"].src = visionOut.originalDataUrl;
-    el["scan-proc-thresh"].textContent = String(threshold);
-    el["scan-proc-img"].src = visionOut.processedDataUrl;
-
-    // Quality Checks
-    el["scan-quality-checks"].innerHTML = visionOut.qualityChecks
-      .map(
-        (qc) =>
-          `<div class="qc-item qc-${qc.status}"><strong>${esc(qc.label)}</strong><span>${esc(qc.detail)}</span></div>`
-      )
-      .join("");
-
-    // Extracted Features
-    const f = visionOut.features;
-    el["scan-rgb-swatch"].style.backgroundColor = `rgb(${f.avgR}, ${f.avgG}, ${f.avgB})`;
-    el["scan-avg-rgb"].textContent = `${f.avgR}, ${f.avgG}, ${f.avgB}`;
-    el["scan-bright-sat"].textContent = `${f.brightnessPct}% / ${f.saturationPct}%`;
-    el["scan-regions"].textContent = `${f.regionCount} (~${f.meanRegionAreaPx} px²)`;
-    el["scan-green-pct"].textContent = `${f.greenPct.toFixed(1)}%`;
-    el["scan-brown-pct"].textContent = `${f.brownPct.toFixed(1)}%`;
-    el["scan-bg-pct"].textContent = `${f.backgroundPct.toFixed(1)}%`;
+    renderVisionResults();
 
     if (resetProportions) {
-      state.classProportions = Vision.suggestExperimentalClassProportions(f);
+      state.classProportions = Vision.suggestExperimentalClassProportions(visionOut.features);
       el["scan-prop-source"].value = "Experimental Feature Algorithm (Untrained)";
       buildClassProportionInputs();
     }
@@ -713,7 +899,7 @@
       (acc, c) => acc + Number(state.classProportions[c] || 0),
       0
     );
-    el["scan-prop-sum"].textContent = `Sum: ${sum.toFixed(1)}%`;
+    el["scan-prop-sum"].textContent = I18n.t("scanPropSum", { sum: fmtNum(sum, 1) });
   }
 
   function updateGravimetricAndFlc() {
@@ -732,16 +918,16 @@
     Storage.REFERENCE_CLASSES.forEach((cls) => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td>${esc(cls)}</td>
-        <td>${grav.proportions[cls].toFixed(1)}%</td>
-        <td><strong>${grav.masses[cls].toFixed(2)} g</strong></td>
+        <td>${esc(I18n.translateClassName(cls))}</td>
+        <td>${fmtNum(grav.proportions[cls], 1)}%</td>
+        <td><strong>${fmtNum(grav.masses[cls], 2)} ${esc(I18n.t("unitG"))}</strong></td>
       `;
       el["grav-mass-tbody"].appendChild(tr);
     });
 
-    el["grav-total-mass"].textContent = `${grav.totalEstimatedMassG.toFixed(2)} g`;
-    el["grav-input-mass"].textContent = `${grav.totalInputMassG.toFixed(2)} g`;
-    el["grav-balance-error"].textContent = `${grav.massBalanceErrorG.toFixed(4)} g`;
+    el["grav-total-mass"].textContent = `${fmtNum(grav.totalEstimatedMassG, 2)} ${I18n.t("unitG")}`;
+    el["grav-input-mass"].textContent = `${fmtNum(grav.totalInputMassG, 2)} ${I18n.t("unitG")}`;
+    el["grav-balance-error"].textContent = `${fmtNum(grav.massBalanceErrorG, 4)} ${I18n.t("unitG")}`;
 
     // Show calibration OLS prediction if model exists
     const calModel = Storage.getCalibrationModel();
@@ -749,7 +935,7 @@
       const predG = Calibration.predictMassWithModel(calModel, state.visionOutput.features);
       if (predG !== null) {
         el["grav-cal-prediction-box"].classList.remove("is-hidden");
-        el["grav-cal-prediction"].textContent = `${predG.toFixed(2)} g (${calModel.version})`;
+        el["grav-cal-prediction"].textContent = `${fmtNum(predG, 2)} ${I18n.t("unitG")} (${calModel.version})`;
       }
     } else {
       el["grav-cal-prediction-box"].classList.add("is-hidden");
@@ -760,19 +946,28 @@
     const flc = Calibration.evaluateExperimentalFlc(grav, flcCfg);
     state.flcOutput = flc;
 
-    el["flc-status-badge"].textContent = flc.confirmed ? "Research-Configured" : "Provisional";
-    el["scan-flc-status-text"].textContent = flc.status;
-    el["scan-flc-protocol"].textContent = `Protocol: ${flc.protocolName}`;
-    el["scan-flc-value"].textContent = `${flc.indexPct.toFixed(1)}%`;
-    el["scan-flc-fine-mass"].textContent = `Weighted Fine Mass: ${flc.weightedFineMassG.toFixed(2)} g / ${flc.totalMassG.toFixed(2)} g`;
-    el["scan-flc-formula"].textContent = flc.formula;
-    el["scan-flc-methodology"].innerHTML = `<strong>Methodology Explanation:</strong> ${esc(flc.note)}`;
+    const protoDisplay = I18n.translateDemoText(flc.protocolName);
+    el["flc-status-badge"].textContent = flc.confirmed
+      ? I18n.t("flcBadgeConfigured")
+      : I18n.t("flcBadgeProvisional");
+    el["scan-flc-status-text"].textContent = I18n.translateFlcStatus(flc.status);
+    el["scan-flc-protocol"].textContent = I18n.t("scanFlcProtocol", { name: protoDisplay });
+    el["scan-flc-value"].textContent = `${fmtNum(flc.indexPct, 1)}%`;
+    el["scan-flc-fine-mass"].textContent = I18n.t("scanFlcFineMass", {
+      fine: fmtNum(flc.weightedFineMassG, 2),
+      total: fmtNum(flc.totalMassG, 2)
+    });
+    el["scan-flc-formula"].textContent = formatFormulaForDisplay(flc.formula);
+    const flcNoteText = flc.confirmed
+      ? I18n.t("flcNoteConfigured", { name: protoDisplay })
+      : I18n.t("flcNoteProvisional");
+    el["scan-flc-methodology"].innerHTML = `<strong>${esc(I18n.t("scanFlcMethodologyLabel"))}</strong> ${esc(flcNoteText)}`;
   }
 
   function saveScannedSampleAndOpenReceipt() {
     hideError(el["scanner-error"]);
     if (!state.visionOutput || !state.gravimetricOutput || !state.flcOutput) {
-      showError(el["scanner-error"], "Run preprocessing and analysis before saving.");
+      showError(el["scanner-error"], I18n.t("errRunAnalysisFirst"));
       return;
     }
 
@@ -783,12 +978,12 @@
     const weightVal = parseFloat(el["scan-weight"].value);
 
     if (!sampleId || !growerName || !gardenLocation || !harvestDate) {
-      showError(el["scanner-error"], "Please fill in Sample ID, Grower Name, Garden Location, and Harvest Date.");
+      showError(el["scanner-error"], I18n.t("errRequiredSampleFields"));
       return;
     }
 
     if (Storage.sampleIdExists(sampleId)) {
-      showError(el["scanner-error"], `Sample ID "${sampleId}" already exists. Click Auto or enter a unique ID.`);
+      showError(el["scanner-error"], I18n.t("errDuplicateSampleId", { id: sampleId }));
       return;
     }
 
@@ -842,7 +1037,7 @@
     el["scan-sample-id"].value = nextSampleId();
     refreshReceiptSelector();
     refreshComparisonSelector();
-    showToast(`Saved "${record.sampleId}" and generated Challenge Receipt 2.0.`);
+    showToast(I18n.t("toastSampleSaved", { id: record.sampleId }));
     switchView("receipt");
   }
 
@@ -874,32 +1069,53 @@
         features: processed.features
       };
 
-      const imgEl = document.getElementById(`mf-img-${channel}`);
-      imgEl.src = dataUrl;
-      imgEl.classList.remove("is-hidden");
-      document.getElementById(`mf-ph-${channel}`).classList.add("is-hidden");
-
-      const tag = document.getElementById(`mf-status-${channel}`);
-      tag.textContent = "Available";
-      tag.className = "tag tag-active";
-
-      const f = processed.features;
-      document.getElementById(`mf-metrics-${channel}`).textContent =
-        `RGB (${f.avgR}, ${f.avgG}, ${f.avgB}) • Bright ${f.brightnessPct}% • Green ${f.greenPct}% • Edge ${f.sharpnessScore}`;
-
-      renderMultiFrameTable();
-      showToast(`Loaded ${channel.toUpperCase()} capture channel.`);
+      renderMultiFrameUi();
+      showToast(I18n.t("toastChannelLoaded", { channel: channel.toUpperCase() }));
     } catch (err) {
       showToast(err.message, true);
     }
   }
 
+  function renderMultiFrameUi() {
+    ["std", "pol", "nir"].forEach((ch) => {
+      const data = state.multiFrames[ch];
+      const imgEl = document.getElementById(`mf-img-${ch}`);
+      const phEl = document.getElementById(`mf-ph-${ch}`);
+      const tag = document.getElementById(`mf-status-${ch}`);
+      const metricsEl = document.getElementById(`mf-metrics-${ch}`);
+
+      if (!data) {
+        imgEl.classList.add("is-hidden");
+        phEl.classList.remove("is-hidden");
+        tag.textContent = I18n.t("commonMissing");
+        tag.className = ch === "nir" ? "tag tag-warning" : "tag tag-demo";
+        metricsEl.textContent = ch === "nir" ? I18n.t("mfNirMissing") : I18n.t("mfAwaiting");
+      } else {
+        const f = data.features;
+        imgEl.src = data.dataUrl;
+        imgEl.classList.remove("is-hidden");
+        phEl.classList.add("is-hidden");
+        tag.textContent = I18n.t("commonAvailable");
+        tag.className = "tag tag-active";
+        metricsEl.textContent = I18n.t("mfMetricsLine", {
+          rgb: `${fmtInt(f.avgR)}, ${fmtInt(f.avgG)}, ${fmtInt(f.avgB)}`,
+          bright: fmtNum(f.brightnessPct),
+          green: fmtNum(f.greenPct),
+          edge: fmtNum(f.sharpnessScore)
+        });
+      }
+    });
+
+    renderMultiFrameTable();
+  }
+
   function renderMultiFrameTable() {
     const channels = [
-      { key: "std", label: "Standard Illumination (RGB)" },
-      { key: "pol", label: "Cross-Polarized Illumination (RGB)" },
-      { key: "nir", label: "NIR Imaging (850/940nm – Experimental Input)" }
+      { key: "std", label: I18n.t("mfStdChannelName") },
+      { key: "pol", label: I18n.t("mfPolChannelName") },
+      { key: "nir", label: I18n.t("mfNirChannelName") }
     ];
+    const dash = I18n.t("commonDash");
 
     el["mf-comparison-tbody"].innerHTML = "";
     channels.forEach((ch) => {
@@ -907,21 +1123,21 @@
       const tr = document.createElement("tr");
       if (!data) {
         tr.innerHTML = `
-          <td><strong>${ch.label}</strong></td>
-          <td><span class="tag ${ch.key === "nir" ? "tag-warning" : "tag-demo"}">Missing</span></td>
-          <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+          <td><strong>${esc(ch.label)}</strong></td>
+          <td><span class="tag ${ch.key === "nir" ? "tag-warning" : "tag-demo"}">${esc(I18n.t("commonMissing"))}</span></td>
+          <td>${dash}</td><td>${dash}</td><td>${dash}</td><td>${dash}</td><td>${dash}</td><td>${dash}</td>
         `;
       } else {
         const f = data.features;
         tr.innerHTML = `
-          <td><strong>${ch.label}</strong></td>
-          <td><span class="tag tag-active">Available</span></td>
-          <td>${f.avgR}, ${f.avgG}, ${f.avgB}</td>
-          <td>${f.brightnessPct}%</td>
-          <td>${f.saturationPct}%</td>
-          <td>${f.greenPct}%</td>
-          <td>${f.brownPct}%</td>
-          <td>${f.sharpnessScore}</td>
+          <td><strong>${esc(ch.label)}</strong></td>
+          <td><span class="tag tag-active">${esc(I18n.t("commonAvailable"))}</span></td>
+          <td>${fmtInt(f.avgR)}, ${fmtInt(f.avgG)}, ${fmtInt(f.avgB)}</td>
+          <td>${fmtNum(f.brightnessPct)}%</td>
+          <td>${fmtNum(f.saturationPct)}%</td>
+          <td>${fmtNum(f.greenPct)}%</td>
+          <td>${fmtNum(f.brownPct)}%</td>
+          <td>${fmtNum(f.sharpnessScore)}</td>
         `;
       }
       el["mf-comparison-tbody"].appendChild(tr);
@@ -935,7 +1151,7 @@
     try {
       const { img, name } = await Vision.decodeFileToImage(file);
       state.calImage = { img, name };
-      el["cal-img-status"].textContent = `${name} (${img.naturalWidth}×${img.naturalHeight} px)`;
+      updateCalImageStatus();
     } catch (err) {
       showToast(err.message, true);
     }
@@ -945,7 +1161,7 @@
     const dataUrl = Vision.createSyntheticTrayDataUrl("mixed");
     const img = await Vision.loadDataUrlToImage(dataUrl);
     state.calImage = { img, name: "synthetic-cal-tray.png" };
-    el["cal-img-status"].textContent = "synthetic-cal-tray.png (560×380 px)";
+    updateCalImageStatus();
   }
 
   function handleAddCalibrationSample(e) {
@@ -953,7 +1169,7 @@
     hideError(el["cal-error"]);
 
     if (!state.calImage) {
-      showError(el["cal-error"], "Please upload a reference tray image (or load a synthetic tray image).");
+      showError(el["cal-error"], I18n.t("errUploadRefImage"));
       return;
     }
 
@@ -963,7 +1179,7 @@
     const leafCount = parseInt(el["cal-leaf-count"].value, 10);
 
     if (!refId || !Number.isFinite(actualMassG) || actualMassG <= 0 || !Number.isFinite(leafCount) || leafCount < 1) {
-      showError(el["cal-error"], "Enter valid Reference ID, positive Actual Mass (g), and Leaf/Region Count (≥ 1).");
+      showError(el["cal-error"], I18n.t("errInvalidRefFields"));
       return;
     }
 
@@ -992,7 +1208,7 @@
     el["cal-leaf-count"].value = "";
     el["cal-notes"].value = "";
     renderCalibrationLab();
-    showToast(`Reference sample "${refId}" added with extracted HSV & region features.`);
+    showToast(I18n.t("toastRefAdded", { id: refId }));
   }
 
   function handleTrainCalibration() {
@@ -1000,52 +1216,55 @@
     const model = Calibration.trainCalibrationModel(samples);
     Storage.saveCalibrationModel(model);
     renderCalibrationLab();
-    showToast(`Calibration evaluated: ${model.status}`);
+    showToast(I18n.t("toastCalEvaluated", { status: I18n.translateModelStatus(model.status) }));
   }
 
   function handleResetCalibration() {
     Storage.saveCalibrationModel({
       status: "Uncalibrated",
+      isCalibrated: false,
       version: "none",
       sampleCount: Storage.getCalibrationSamples().length,
       modelType: "None",
+      modelTypeKey: "calModelNone",
       coefficients: null,
       metrics: null,
       trainedAt: null,
-      warning: "Calibration model reset. Train when sufficient reference samples are available."
+      warning: "Calibration model reset. Train when sufficient reference samples are available.",
+      warningKey: "calWarningReset"
     });
     renderCalibrationLab();
-    showToast("Calibration model reset.");
+    showToast(I18n.t("toastCalReset"));
   }
 
   function renderCalibrationLab() {
     const samples = Storage.getCalibrationSamples();
     const model = Storage.getCalibrationModel();
+    const isCal = Boolean(model.isCalibrated || (model.status && model.status.startsWith("Calibrated")));
 
-    el["cal-model-badge"].textContent = model.status || "Uncalibrated";
-    el["cal-model-badge"].className =
-      model.status && model.status.startsWith("Calibrated") ? "tag tag-active" : "tag tag-warning";
-    el["cal-model-warning-text"].textContent =
-      model.warning || "Add pure-class reference samples and click Train Calibration Model.";
+    el["cal-model-badge"].textContent = I18n.translateModelStatus(model.status || "Uncalibrated");
+    el["cal-model-badge"].className = isCal ? "tag tag-active" : "tag tag-warning";
+    el["cal-model-warning-text"].textContent = formatModelWarning(model);
 
-    el["cal-stat-counts"].textContent = `${samples.length} (${model.trainCount || 0} / ${model.valCount || 0})`;
+    el["cal-stat-counts"].textContent = `${fmtInt(samples.length)} (${fmtInt(model.trainCount || 0)} / ${fmtInt(model.valCount || 0)})`;
     const m = model.metrics || {};
     el["cal-stat-mae"].textContent =
       m.valMae !== null && m.valMae !== undefined
-        ? `${m.valMae} g`
+        ? `${fmtNum(m.valMae)} ${I18n.t("unitG")}`
         : m.trainMae !== null && m.trainMae !== undefined
-        ? `${m.trainMae} g (Train)`
-        : "N/A";
-    el["cal-stat-r2"].textContent = m.valR2 !== null && m.valR2 !== undefined ? String(m.valR2) : "N/A";
+        ? I18n.t("calStatMaeTrain", { mae: fmtNum(m.trainMae) })
+        : I18n.t("commonNA");
+    el["cal-stat-r2"].textContent =
+      m.valR2 !== null && m.valR2 !== undefined ? fmtNum(m.valR2) : I18n.t("commonNA");
 
     if (model.coefficients) {
       const c = model.coefficients;
       const terms = Object.keys(c)
-        .map((k) => `${k}: ${c[k]}`)
+        .map((k) => `${k}: ${fmtNum(c[k])}`)
         .join(" | ");
-      el["cal-coef-box"].textContent = `${model.modelType} — ${terms}`;
+      el["cal-coef-box"].textContent = `${formatModelType(model)} — ${terms}`;
     } else {
-      el["cal-coef-box"].textContent = "Coefficients: Not fitted yet.";
+      el["cal-coef-box"].textContent = I18n.t("calCoefNotFitted");
     }
 
     requestAnimationFrame(() => {
@@ -1066,23 +1285,27 @@
       samples.forEach((s) => {
         const pred = predMap[s.refId];
         const predStr = pred
-          ? `${pred.predictedG.toFixed(2)} g (${pred.errorG >= 0 ? "+" : ""}${pred.errorG.toFixed(2)} g, ${pred.split})`
-          : "Not fitted";
+          ? `${fmtNum(pred.predictedG, 2)} ${I18n.t("unitG")} (${fmtSigned(pred.errorG, 2)} ${I18n.t("unitG")}, ${I18n.translateSplit(pred.split)})`
+          : I18n.t("calNotFitted");
+        const regText = I18n.t("calRegCount", {
+          leaves: Number(s.leafCount),
+          regions: Number(s.features.regionCount)
+        });
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td><strong>${esc(s.refId)}</strong></td>
-          <td>${esc(s.refClass)}</td>
-          <td>${Number(s.actualMassG).toFixed(2)} g</td>
-          <td>${Number(s.features.leafAreaPct).toFixed(1)}%</td>
-          <td>${Number(s.features.greenPct).toFixed(1)}%</td>
-          <td>${s.leafCount} / ${s.features.regionCount} reg</td>
+          <td>${esc(I18n.translateClassName(s.refClass))}</td>
+          <td>${fmtNum(s.actualMassG, 2)} ${esc(I18n.t("unitG"))}</td>
+          <td>${fmtNum(s.features.leafAreaPct, 1)}%</td>
+          <td>${fmtNum(s.features.greenPct, 1)}%</td>
+          <td>${esc(regText)}</td>
           <td>${esc(predStr)}</td>
-          <td><button type="button" class="btn btn-danger btn-sm btn-del-cal">Delete</button></td>
+          <td><button type="button" class="btn btn-danger btn-sm btn-del-cal">${esc(I18n.t("btnDelete"))}</button></td>
         `;
         tr.querySelector(".btn-del-cal").addEventListener("click", () => {
           Storage.deleteCalibrationSample(s.refId);
           renderCalibrationLab();
-          showToast(`Deleted reference sample "${s.refId}".`);
+          showToast(I18n.t("toastRefDeleted", { id: s.refId }));
         });
         el["cal-samples-tbody"].appendChild(tr);
       });
@@ -1099,7 +1322,13 @@
     all.forEach((s) => {
       const opt = document.createElement("option");
       opt.value = s.sampleId;
-      opt.textContent = `${s.sampleId} — ${s.growerName} (${Number(s.sampleWeightG).toFixed(1)} g)${s.isDemo ? " [Demo]" : ""}`;
+      const growerDisplay = s.isDemo ? I18n.translateDemoText(s.growerName) : s.growerName;
+      opt.textContent = I18n.t("rcptOptionFmt", {
+        id: s.sampleId,
+        grower: growerDisplay,
+        weight: fmtNum(s.sampleWeightG, 1),
+        demo: s.isDemo ? ` ${I18n.t("commonDemoTag")}` : ""
+      });
       sel.appendChild(opt);
     });
     if (state.currentReceiptId && all.some((s) => s.sampleId === state.currentReceiptId)) {
@@ -1130,17 +1359,20 @@
     el["printable-receipt"].classList.remove("is-hidden");
 
     el["rcpt-id"].textContent = rec.sampleId;
-    el["rcpt-ts"].textContent = new Date(rec.timestamp).toLocaleString();
-    el["rcpt-grower"].textContent = rec.growerName;
-    el["rcpt-location"].textContent = rec.gardenLocation;
-    el["rcpt-date"].textContent = rec.harvestDate;
-    el["rcpt-weight"].textContent = `${Number(rec.sampleWeightG).toFixed(2)} g`;
-    el["rcpt-model-ver"].textContent = `${rec.modelVersion || "Experimental-HSV"} / Cal: ${rec.calibrationVersion || "uncalibrated"}`;
+    el["rcpt-ts"].textContent = I18n.formatDateTime(rec.timestamp);
+    el["rcpt-grower"].textContent = rec.isDemo ? I18n.translateDemoText(rec.growerName) : rec.growerName;
+    el["rcpt-location"].textContent = rec.isDemo ? I18n.translateDemoText(rec.gardenLocation) : rec.gardenLocation;
+    el["rcpt-date"].textContent = fmtDate(rec.harvestDate);
+    el["rcpt-weight"].textContent = `${fmtNum(rec.sampleWeightG, 2)} ${I18n.t("unitG")}`;
+    el["rcpt-model-ver"].textContent = I18n.t("rcptModelVerFmt", {
+      model: rec.modelVersion || "Experimental-HSV",
+      cal: rec.calibrationVersion || "uncalibrated"
+    });
 
     const f = rec.features || {};
-    el["rcpt-rgb"].textContent = `${f.avgR ?? 0}, ${f.avgG ?? 0}, ${f.avgB ?? 0}`;
-    el["rcpt-bright-sat"].textContent = `${f.brightnessPct ?? 0}% / ${f.saturationPct ?? 0}%`;
-    el["rcpt-pcts"].textContent = `${f.greenPct ?? 0}% / ${f.brownPct ?? 0}% / ${f.backgroundPct ?? 0}%`;
+    el["rcpt-rgb"].textContent = `${fmtInt(f.avgR ?? 0)}, ${fmtInt(f.avgG ?? 0)}, ${fmtInt(f.avgB ?? 0)}`;
+    el["rcpt-bright-sat"].textContent = `${fmtNum(f.brightnessPct ?? 0)}% / ${fmtNum(f.saturationPct ?? 0)}%`;
+    el["rcpt-pcts"].textContent = `${fmtNum(f.greenPct ?? 0)}% / ${fmtNum(f.brownPct ?? 0)}% / ${fmtNum(f.backgroundPct ?? 0)}%`;
 
     // Class-wise mass table
     const grav = rec.gravimetric || Calibration.computeGravimetricAllocation(rec.sampleWeightG, rec.classProportions || {}, rec.proportionSource);
@@ -1148,17 +1380,21 @@
     Storage.REFERENCE_CLASSES.forEach((cls) => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td>${esc(cls)}</td>
-        <td>${grav.proportions[cls].toFixed(1)}%</td>
-        <td><strong>${grav.masses[cls].toFixed(2)} g</strong></td>
+        <td>${esc(I18n.translateClassName(cls))}</td>
+        <td>${fmtNum(grav.proportions[cls], 1)}%</td>
+        <td><strong>${fmtNum(grav.masses[cls], 2)} ${esc(I18n.t("unitG"))}</strong></td>
       `;
       el["rcpt-mass-tbody"].appendChild(tr);
     });
 
     const flc = rec.flcResult || { status: "Provisional", indexPct: 0, formula: "N/A" };
-    el["rcpt-flc-status"].textContent = flc.status;
-    el["rcpt-flc-index"].textContent = `${Number(flc.indexPct).toFixed(1)}%`;
-    el["rcpt-methodology"].textContent = `${rec.proportionSource || "Experimental Heuristic"} | ${flc.formula || ""}`;
+    el["rcpt-flc-status"].textContent = I18n.translateFlcStatus(flc.status || "Provisional");
+    el["rcpt-flc-index"].textContent = `${fmtNum(flc.indexPct, 1)}%`;
+    const rawSrc = rec.proportionSource || "Experimental Heuristic";
+    const srcByMap = I18n.translatePropSource(rawSrc);
+    const srcDisplay = srcByMap !== rawSrc ? srcByMap : I18n.translateDemoText(rawSrc);
+    const formulaDisplay = formatFormulaForDisplay(flc.formula || "");
+    el["rcpt-methodology"].textContent = formulaDisplay ? `${srcDisplay} | ${formulaDisplay}` : srcDisplay;
 
     // Images
     const fallbackImg = Vision.createSyntheticTrayDataUrl("mixed");
@@ -1173,9 +1409,14 @@
     if (rec.factoryComparison) {
       const fc = rec.factoryComparison;
       el["rcpt-factory-section"].classList.remove("is-hidden");
-      el["rcpt-comp-factory-info"].textContent = `${fc.factoryName || "Manual Entry"} (${fc.assessmentDate})`;
-      el["rcpt-comp-values"].textContent = `Grower ${fc.growerFlc.toFixed(1)}% (${fc.growerGrade}) vs. Factory ${fc.factoryFlc.toFixed(1)}% (${fc.factoryGrade})`;
-      el["rcpt-comp-diff"].textContent = `${fc.signedDiff >= 0 ? "+" : ""}${fc.signedDiff.toFixed(1)} pp (${fc.gradeAgreement})`;
+      el["rcpt-comp-factory-info"].textContent = `${fc.factoryName || I18n.translateDemoText("Manual Entry")} (${fmtDate(fc.assessmentDate)})`;
+      el["rcpt-comp-values"].textContent = I18n.t("rcptCompValuesFmt", {
+        grower: fmtNum(fc.growerFlc, 1),
+        gGrade: I18n.translateGrade(fc.growerGrade),
+        factory: fmtNum(fc.factoryFlc, 1),
+        fGrade: I18n.translateGrade(fc.factoryGrade)
+      });
+      el["rcpt-comp-diff"].textContent = `${fmtSigned(fc.signedDiff, 1)} ${I18n.t("unitPp")} (${I18n.translateGrade(fc.gradeAgreement)})`;
     } else {
       el["rcpt-factory-section"].classList.add("is-hidden");
     }
@@ -1194,22 +1435,23 @@
       JSON.stringify(rec, null, 2),
       "application/json;charset=utf-8"
     );
-    showToast("Receipt exported as JSON.");
+    showToast(I18n.t("toastReceiptJsonExported"));
   }
 
   function exportCurrentReceiptHtml() {
     const rec = Storage.getSampleById(state.currentReceiptId);
     if (!rec) return;
+    const activeLang = I18n.getLang();
     const qrSvg = QR.toSvg(buildQrPayload(rec), "#000000", 4);
     const receiptNode = el["printable-receipt"].cloneNode(true);
     const qrHolder = receiptNode.querySelector("#rcpt-qr-svg");
     if (qrHolder) qrHolder.innerHTML = qrSvg;
 
     const docHtml = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${esc(activeLang)}">
 <head>
 <meta charset="UTF-8">
-<title>LeafVerity Challenge Receipt 2.0 - ${esc(rec.sampleId)}</title>
+<title>${esc(I18n.t("rcptExportTitle", { id: rec.sampleId }))}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif; background:#f6f3ea; margin:24px; color:#18231d; }
   .receipt-paper { max-width:860px; margin:0 auto; background:#fff; border:1px solid #dce2d9; border-top:6px solid #1b4332; border-radius:14px; padding:24px; }
@@ -1246,7 +1488,7 @@
       docHtml,
       "text/html;charset=utf-8"
     );
-    showToast("Challenge Receipt exported as standalone HTML.");
+    showToast(I18n.t("toastReceiptHtmlExported"));
   }
 
   /* ------------------------------------------------------------
@@ -1256,11 +1498,12 @@
     const all = [...Storage.getUserSamples(), ...Storage.getDemoSamples()];
     const sel = el["comp-sample-select"];
     const prev = sel.value;
-    sel.innerHTML = `<option value="">-- Manual standalone comparison --</option>`;
+    sel.innerHTML = `<option value="">${esc(I18n.t("compManualOption"))}</option>`;
     all.forEach((s) => {
       const opt = document.createElement("option");
       opt.value = s.sampleId;
-      opt.textContent = `${s.sampleId} — ${s.growerName} (${Number(s.flcResult ? s.flcResult.indexPct : 0).toFixed(1)}%)`;
+      const growerDisplay = s.isDemo ? I18n.translateDemoText(s.growerName) : s.growerName;
+      opt.textContent = `${s.sampleId} — ${growerDisplay} (${fmtNum(s.flcResult ? s.flcResult.indexPct : 0, 1)}%)`;
       sel.appendChild(opt);
     });
     if (prev && all.some((s) => s.sampleId === prev)) sel.value = prev;
@@ -1281,6 +1524,36 @@
     return "Coarse (C)";
   }
 
+  function getComparisonStatusText(absDiff) {
+    const diffStr = fmtNum(absDiff, 1);
+    if (absDiff > 6) return I18n.t("compStatusNotable", { diff: diffStr });
+    if (absDiff > 2) return I18n.t("compStatusModerate", { diff: diffStr });
+    return I18n.t("compStatusWithin", { diff: diffStr });
+  }
+
+  function renderComparisonResult() {
+    const comp = state.lastComparison;
+    if (!comp) return;
+
+    el["comp-empty"].classList.add("is-hidden");
+    el["comp-output"].classList.remove("is-hidden");
+
+    const pp = I18n.t("unitPp");
+    el["comp-res-signed"].textContent = `${fmtSigned(comp.signedDiff, 1)} ${pp}`;
+    el["comp-res-abs"].textContent = `${fmtNum(comp.absDiff, 1)} ${pp}`;
+    el["comp-res-agree"].textContent = I18n.translateGrade(comp.gradeAgreement);
+    el["comp-res-status"].textContent = getComparisonStatusText(comp.absDiff);
+
+    const selectedSample = el["comp-sample-select"].value
+      ? Storage.getSampleById(el["comp-sample-select"].value)
+      : null;
+    el["comp-attach-btn"].classList.toggle("is-hidden", !selectedSample || selectedSample.isDemo);
+
+    requestAnimationFrame(() => {
+      Charts.drawComparisonChart(el["comp-bar-chart"], comp.growerFlc, comp.factoryFlc);
+    });
+  }
+
   function handleComparisonSubmit(e) {
     e.preventDefault();
     hideError(el["comp-error"]);
@@ -1290,15 +1563,15 @@
     const date = el["comp-date"].value;
 
     if (!Number.isFinite(growerFlc) || growerFlc < 0 || growerFlc > 100) {
-      showError(el["comp-error"], "Grower FLC (%) must be between 0 and 100.");
+      showError(el["comp-error"], I18n.t("errGrowerFlcRange"));
       return;
     }
     if (!Number.isFinite(factoryFlc) || factoryFlc < 0 || factoryFlc > 100) {
-      showError(el["comp-error"], "Factory FLC (%) must be between 0 and 100.");
+      showError(el["comp-error"], I18n.t("errFactoryFlcRange"));
       return;
     }
     if (!date) {
-      showError(el["comp-error"], "Please select an assessment date.");
+      showError(el["comp-error"], I18n.t("errSelectDate"));
       return;
     }
 
@@ -1307,13 +1580,7 @@
     const signedDiff = Number((growerFlc - factoryFlc).toFixed(1));
     const absDiff = Number(Math.abs(signedDiff).toFixed(1));
     const gradeAgreement = growerGrade === factoryGrade ? "Grade Match" : "Grade Difference";
-
-    let statusText = `Within ±2.0 pp tolerance (${absDiff.toFixed(1)} pp difference).`;
-    if (absDiff > 6) {
-      statusText = `Notable variance (${absDiff.toFixed(1)} pp difference). Review sample sorting & factory calibration notes together.`;
-    } else if (absDiff > 2) {
-      statusText = `Moderate variance (${absDiff.toFixed(1)} pp difference).`;
-    }
+    const statusText = getComparisonStatusText(absDiff);
 
     state.lastComparison = {
       sampleId: el["comp-sample-select"].value || null,
@@ -1329,22 +1596,7 @@
       factoryName: el["comp-factory-name"].value.trim()
     };
 
-    el["comp-empty"].classList.add("is-hidden");
-    el["comp-output"].classList.remove("is-hidden");
-
-    el["comp-res-signed"].textContent = `${signedDiff >= 0 ? "+" : ""}${signedDiff.toFixed(1)} pp`;
-    el["comp-res-abs"].textContent = `${absDiff.toFixed(1)} pp`;
-    el["comp-res-agree"].textContent = gradeAgreement;
-    el["comp-res-status"].textContent = statusText;
-
-    const selectedSample = el["comp-sample-select"].value
-      ? Storage.getSampleById(el["comp-sample-select"].value)
-      : null;
-    el["comp-attach-btn"].classList.toggle("is-hidden", !selectedSample || selectedSample.isDemo);
-
-    requestAnimationFrame(() => {
-      Charts.drawComparisonChart(el["comp-bar-chart"], growerFlc, factoryFlc);
-    });
+    renderComparisonResult();
   }
 
   function attachComparisonToReceipt() {
@@ -1358,7 +1610,7 @@
       return;
     }
     state.currentReceiptId = state.lastComparison.sampleId;
-    showToast("Factory comparison attached to Challenge Receipt 2.0.");
+    showToast(I18n.t("toastCompAttached"));
     switchView("receipt");
   }
 
@@ -1392,19 +1644,22 @@
 
     filtered.forEach((s) => {
       const tr = document.createElement("tr");
+      const domClassText = s.dominantClass
+        ? I18n.translateClassName(s.dominantClass)
+        : I18n.t("commonDash");
       tr.innerHTML = `
         <td><strong>${esc(s.sampleId)}</strong></td>
         <td>${esc(s.growerName)}</td>
-        <td>${esc(s.harvestDate)}</td>
-        <td>${Number(s.sampleWeightG).toFixed(1)} g</td>
-        <td>${esc(s.dominantClass || "—")}</td>
-        <td>${s.flcResult ? `${s.flcResult.indexPct.toFixed(1)}%` : "—"}</td>
+        <td>${esc(fmtDate(s.harvestDate))}</td>
+        <td>${fmtNum(s.sampleWeightG, 1)} ${esc(I18n.t("unitG"))}</td>
+        <td>${esc(domClassText)}</td>
+        <td>${s.flcResult ? `${fmtNum(s.flcResult.indexPct, 1)}%` : esc(I18n.t("commonDash"))}</td>
         <td>
           <div class="table-actions">
-            <button type="button" class="btn btn-secondary btn-sm btn-ds-view">Details</button>
-            <button type="button" class="btn btn-ghost btn-sm btn-ds-edit">Edit</button>
-            <button type="button" class="btn btn-ghost btn-sm btn-ds-rcpt">Receipt</button>
-            <button type="button" class="btn btn-danger btn-sm btn-ds-del">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm btn-ds-view">${esc(I18n.t("btnDetails"))}</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-ds-edit">${esc(I18n.t("btnEdit"))}</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-ds-rcpt">${esc(I18n.t("btnReceipt"))}</button>
+            <button type="button" class="btn btn-danger btn-sm btn-ds-del">${esc(I18n.t("btnDelete"))}</button>
           </div>
         </td>
       `;
@@ -1424,27 +1679,28 @@
   function openSampleDetailsModal(s) {
     const f = s.features || {};
     const grav = s.gravimetric || Calibration.computeGravimetricAllocation(s.sampleWeightG, s.classProportions || {}, s.proportionSource);
+    const propSrcText = s.proportionSource ? I18n.translatePropSource(s.proportionSource) : I18n.t("commonDash");
     const body = `
       <dl class="receipt-dl">
-        <div><dt>Sample ID</dt><dd>${esc(s.sampleId)}</dd></div>
-        <div><dt>Grower / Location</dt><dd>${esc(s.growerName)} (${esc(s.gardenLocation)})</dd></div>
-        <div><dt>Harvest Date / Weight</dt><dd>${esc(s.harvestDate)} • ${Number(s.sampleWeightG).toFixed(2)} g</dd></div>
-        <div><dt>Proportion Source</dt><dd>${esc(s.proportionSource || "—")}</dd></div>
-        <div><dt>Features (RGB / Green / Brown / BG)</dt><dd>${f.avgR}/${f.avgG}/${f.avgB} • ${f.greenPct}% / ${f.brownPct}% / ${f.backgroundPct}%</dd></div>
-        <div><dt>Notes</dt><dd>${esc(s.notes || "None")}</dd></div>
+        <div><dt>${esc(I18n.t("lblSampleId"))}</dt><dd>${esc(s.sampleId)}</dd></div>
+        <div><dt>${esc(I18n.t("modalLblGrowerLoc"))}</dt><dd>${esc(s.growerName)} (${esc(s.gardenLocation)})</dd></div>
+        <div><dt>${esc(I18n.t("modalLblDateWeight"))}</dt><dd>${esc(fmtDate(s.harvestDate))} • ${fmtNum(s.sampleWeightG, 2)} ${esc(I18n.t("unitG"))}</dd></div>
+        <div><dt>${esc(I18n.t("modalLblPropSource"))}</dt><dd>${esc(propSrcText)}</dd></div>
+        <div><dt>${esc(I18n.t("modalLblFeatures"))}</dt><dd>${fmtInt(f.avgR)}/${fmtInt(f.avgG)}/${fmtInt(f.avgB)} • ${fmtNum(f.greenPct)}% / ${fmtNum(f.brownPct)}% / ${fmtNum(f.backgroundPct)}%</dd></div>
+        <div><dt>${esc(I18n.t("modalLblNotes"))}</dt><dd>${esc(s.notes || I18n.t("commonNone"))}</dd></div>
       </dl>
-      <h3 class="sub-heading">Class-Wise Estimated Mass</h3>
+      <h3 class="sub-heading">${esc(I18n.t("rcptClassMass"))}</h3>
       <table class="rcpt-mini-table">
-        <thead><tr><th>Class</th><th>%</th><th>Mass (g)</th></tr></thead>
+        <thead><tr><th>${esc(I18n.t("rcptThClass"))}</th><th>${esc(I18n.t("rcptThPct"))}</th><th>${esc(I18n.t("rcptThMassG"))}</th></tr></thead>
         <tbody>
           ${Storage.REFERENCE_CLASSES.map(
-            (c) => `<tr><td>${esc(c)}</td><td>${grav.proportions[c].toFixed(1)}%</td><td>${grav.masses[c].toFixed(2)} g</td></tr>`
+            (c) => `<tr><td>${esc(I18n.translateClassName(c))}</td><td>${fmtNum(grav.proportions[c], 1)}%</td><td>${fmtNum(grav.masses[c], 2)} ${esc(I18n.t("unitG"))}</td></tr>`
           ).join("")}
         </tbody>
       </table>
     `;
-    openModal(`Sample Details: ${s.sampleId}`, body, [
-      { label: "Close", cls: "btn-secondary", onClick: closeModal }
+    openModal(I18n.t("modalDetailsTitle", { id: s.sampleId }), body, [
+      { label: I18n.t("btnClose"), cls: "btn-secondary", onClick: closeModal }
     ]);
   }
 
@@ -1452,33 +1708,33 @@
     const props = s.classProportions || {};
     const body = `
       <div class="form-group" style="margin-bottom:0.75rem;">
-        <label for="edit-notes">Notes</label>
+        <label for="edit-notes">${esc(I18n.t("modalLblNotes"))}</label>
         <input type="text" id="edit-notes" value="${esc(s.notes || "")}">
       </div>
       <div class="form-group" style="margin-bottom:0.75rem;">
-        <label for="edit-annotated-cls">Annotated Primary Class</label>
+        <label for="edit-annotated-cls">${esc(I18n.t("modalLblAnnotatedPrimary"))}</label>
         <select id="edit-annotated-cls">
           ${Storage.REFERENCE_CLASSES.map(
-            (c) => `<option value="${esc(c)}" ${s.annotatedClass === c ? "selected" : ""}>${esc(c)}</option>`
+            (c) => `<option value="${esc(c)}" ${s.annotatedClass === c ? "selected" : ""}>${esc(I18n.translateClassName(c))}</option>`
           ).join("")}
         </select>
       </div>
-      <h3 class="sub-heading">Manual Class Proportions (%) — Auto-normalized on save</h3>
+      <h3 class="sub-heading">${esc(I18n.t("modalLblManualProps"))}</h3>
       <div class="form-grid">
         ${Storage.REFERENCE_CLASSES.map(
           (c, i) => `
           <div class="form-group">
-            <label for="edit-prop-${i}">${esc(c)} (%)</label>
+            <label for="edit-prop-${i}">${esc(I18n.t("modalClassPctFmt", { cls: I18n.translateClassName(c) }))}</label>
             <input type="number" id="edit-prop-${i}" min="0" max="100" step="0.1" value="${Number(props[c] || 0).toFixed(1)}">
           </div>`
         ).join("")}
       </div>
     `;
 
-    openModal(`Edit Annotations: ${s.sampleId}`, body, [
-      { label: "Cancel", cls: "btn-ghost", onClick: closeModal },
+    openModal(I18n.t("modalEditTitle", { id: s.sampleId }), body, [
+      { label: I18n.t("btnCancel"), cls: "btn-ghost", onClick: closeModal },
       {
-        label: "Save Changes",
+        label: I18n.t("btnSaveChanges"),
         cls: "btn-primary",
         onClick: () => {
           const newProps = {};
@@ -1515,20 +1771,25 @@
           closeModal();
           renderDatasetManager();
           renderDashboard();
-          showToast(`Updated annotations for "${s.sampleId}".`);
+          showToast(I18n.t("toastAnnotationsUpdated", { id: s.sampleId }));
         }
       }
     ]);
   }
 
   function openDeleteConfirmModal(s) {
+    const confirmHtml = esc(
+      I18n.t("modalDeleteConfirmText", { id: "__LV_ID__", grower: "__LV_GROWER__" })
+    )
+      .replace("__LV_ID__", `<strong>${esc(s.sampleId)}</strong>`)
+      .replace("__LV_GROWER__", esc(s.growerName));
     openModal(
-      "Confirm Delete",
-      `<p>Are you sure you want to permanently delete sample <strong>${esc(s.sampleId)}</strong> (${esc(s.growerName)}) from browser storage?</p>`,
+      I18n.t("modalDeleteTitle"),
+      `<p>${confirmHtml}</p>`,
       [
-        { label: "Cancel", cls: "btn-ghost", onClick: closeModal },
+        { label: I18n.t("btnCancel"), cls: "btn-ghost", onClick: closeModal },
         {
-          label: "Delete Record",
+          label: I18n.t("btnDeleteRecord"),
           cls: "btn-danger",
           onClick: () => {
             Storage.deleteUserSample(s.sampleId);
@@ -1537,7 +1798,7 @@
             renderDashboard();
             refreshReceiptSelector();
             refreshComparisonSelector();
-            showToast(`Deleted "${s.sampleId}".`);
+            showToast(I18n.t("toastSampleDeleted", { id: s.sampleId }));
           }
         }
       ]
@@ -1547,7 +1808,7 @@
   function handleExportCsv() {
     const samples = Storage.getUserSamples();
     if (samples.length === 0) {
-      showToast("No saved user samples to export as CSV.", true);
+      showToast(I18n.t("toastNoCsvSamples"), true);
       return;
     }
     downloadTextFile(
@@ -1555,7 +1816,7 @@
       Storage.exportDatasetCsv(),
       "text/csv;charset=utf-8"
     );
-    showToast("Dataset exported as CSV.");
+    showToast(I18n.t("toastCsvExported"));
   }
 
   function handleExportDatasetJson() {
@@ -1564,7 +1825,7 @@
       Storage.exportDatasetJson(),
       "application/json;charset=utf-8"
     );
-    showToast("Dataset exported as JSON.");
+    showToast(I18n.t("toastDatasetJsonExported"));
   }
 
   function handleImportDatasetJson(e) {
@@ -1582,16 +1843,20 @@
       renderDashboard();
       refreshReceiptSelector();
       refreshComparisonSelector();
-      showToast(`Imported ${res.added} sample(s)${res.skipped ? ` (${res.skipped} skipped)` : ""}.`);
+      showToast(
+        res.skipped
+          ? I18n.t("toastImportedSkipped", { added: Number(res.added), skipped: Number(res.skipped) })
+          : I18n.t("toastImported", { added: Number(res.added) })
+      );
     };
-    reader.onerror = () => showToast("Failed to read JSON file.", true);
+    reader.onerror = () => showToast(I18n.t("toastImportReadFailed"), true);
     reader.readAsText(file);
   }
 
   /* ------------------------------------------------------------
      Regional Profiles & FLC Reference Config
   ------------------------------------------------------------ */
-  function renderProfilesAndFlcConfig() {
+  function renderProfilesAndFlcConfig(preserveFormInputs = false) {
     const profiles = Storage.getRegionalProfiles();
     const activeId = Storage.getActiveProfileId();
     const sel = el["prof-active-select"];
@@ -1599,38 +1864,52 @@
     profiles.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
-      opt.textContent = `${p.regionName} (v${p.version})`;
+      opt.textContent = `${I18n.translateDemoText(p.regionName)} (v${p.version})`;
       sel.appendChild(opt);
     });
     sel.value = profiles.some((p) => p.id === activeId) ? activeId : profiles[0].id;
 
     const active = profiles.find((p) => p.id === sel.value) || profiles[0];
-    el["sidebar-active-profile"].textContent = `Region: ${active.regionName}`;
+    const regionDisplay = I18n.translateDemoText(active.regionName);
+    el["sidebar-active-profile"].textContent = I18n.t("sidebarActiveRegion", { region: regionDisplay });
     el["prof-active-details"].innerHTML = `
-      <div><strong>Region:</strong> ${esc(active.regionName)} (Version ${esc(active.version)})</div>
-      <div><strong>Reference Procedure:</strong> ${esc(active.referenceProcedure)}</div>
-      <div><strong>Class Mapping:</strong> ${esc(active.classMapping)}</div>
-      <div><strong>Parameters:</strong> ${esc(active.assessmentParams)}</div>
-      <div><strong>Benchmark Info:</strong> ${esc(active.benchmarkInfo)} ${active.benchmarkSource ? `<em>(Source: ${esc(active.benchmarkSource)})</em>` : ""}</div>
+      <div><strong>${esc(I18n.t("profLblRegion"))}</strong> ${esc(regionDisplay)} (${esc(I18n.t("profLblVersion"))} ${esc(active.version)})</div>
+      <div><strong>${esc(I18n.t("profLblRefProc"))}</strong> ${esc(I18n.translateDemoText(active.referenceProcedure))}</div>
+      <div><strong>${esc(I18n.t("profLblClassMap"))}</strong> ${esc(I18n.translateDemoText(active.classMapping))}</div>
+      <div><strong>${esc(I18n.t("profLblParams"))}</strong> ${esc(I18n.translateDemoText(active.assessmentParams))}</div>
+      <div><strong>${esc(I18n.t("profLblBenchInfo"))}</strong> ${esc(I18n.translateDemoText(active.benchmarkInfo))} ${active.benchmarkSource ? `<em>(${esc(I18n.t("profLblSource"))} ${esc(active.benchmarkSource)})</em>` : ""}</div>
     `;
 
     // FLC Config
     const cfg = Storage.getFlcConfig();
-    el["cfg-protocol-name"].value = cfg.protocolName || "";
-    el["cfg-confirmed-select"].value = String(Boolean(cfg.confirmed));
-    el["cfg-confirmed-date"].value = cfg.confirmedDate || "";
-    el["cfg-notes"].value = cfg.notes || "";
-    el["cfg-flc-badge"].textContent = cfg.confirmed ? "Research-Configured" : "Provisional";
+    if (!preserveFormInputs) {
+      el["cfg-protocol-name"].value = cfg.protocolName || "";
+      el["cfg-confirmed-select"].value = String(Boolean(cfg.confirmed));
+      el["cfg-confirmed-date"].value = cfg.confirmedDate || "";
+      el["cfg-notes"].value = cfg.notes || "";
+    }
+    el["cfg-flc-badge"].textContent = cfg.confirmed
+      ? I18n.t("flcBadgeConfigured")
+      : I18n.t("flcBadgeProvisional");
 
     const wBox = el["cfg-class-weights"];
+    const prevWeights = {};
+    if (preserveFormInputs) {
+      Storage.REFERENCE_CLASSES.forEach((cls, idx) => {
+        const existing = document.getElementById(`cfg-w-${idx}`);
+        if (existing) prevWeights[cls] = existing.value;
+      });
+    }
     wBox.innerHTML = "";
     Storage.REFERENCE_CLASSES.forEach((cls, idx) => {
-      const wVal = cfg.includedClasses && cfg.includedClasses[cls] !== undefined ? cfg.includedClasses[cls] : 0;
+      const wVal = preserveFormInputs && prevWeights[cls] !== undefined
+        ? prevWeights[cls]
+        : (cfg.includedClasses && cfg.includedClasses[cls] !== undefined ? cfg.includedClasses[cls] : 0);
       const div = document.createElement("div");
       div.className = "form-group";
       div.innerHTML = `
-        <label for="cfg-w-${idx}">${esc(cls)} Weight</label>
-        <input type="number" id="cfg-w-${idx}" min="0" max="1" step="0.1" value="${wVal}">
+        <label for="cfg-w-${idx}">${esc(I18n.t("cfgClassWeightFmt", { cls: I18n.translateClassName(cls) }))}</label>
+        <input type="number" id="cfg-w-${idx}" min="0" max="1" step="0.1" value="${esc(wVal)}">
       `;
       wBox.appendChild(div);
     });
@@ -1642,7 +1921,7 @@
     const name = el["prof-name"].value.trim();
     const version = el["prof-version"].value.trim();
     if (!name || !version) {
-      showError(el["prof-error"], "Region Name and Profile Version are required.");
+      showError(el["prof-error"], I18n.t("errProfileRequired"));
       return;
     }
 
@@ -1664,8 +1943,8 @@
     Storage.setActiveProfileId(newProf.id);
     el["prof-form"].reset();
     el["prof-version"].value = "1.0-draft";
-    renderProfilesAndFlcConfig();
-    showToast(`Created and activated regional profile "${name}".`);
+    renderProfilesAndFlcConfig(true);
+    showToast(I18n.t("toastProfileCreated", { name }));
   }
 
   function handleSaveFlcConfig(e) {
@@ -1687,7 +1966,7 @@
     Storage.saveFlcConfig(cfg);
     renderProfilesAndFlcConfig();
     if (state.gravimetricOutput) updateGravimetricAndFlc();
-    showToast("FLC reference definition configuration saved.");
+    showToast(I18n.t("toastFlcConfigSaved"));
   }
 
   /* ------------------------------------------------------------
@@ -1695,56 +1974,57 @@
   ------------------------------------------------------------ */
   function renderMonitoring() {
     const model = Storage.getCalibrationModel();
+    const modelStatusLabel = I18n.translateModelStatus(model.status || "Uncalibrated");
     const components = [
       {
-        name: "Image Processing Module",
+        name: I18n.t("monCard1Title"),
         status: "PROTOTYPE",
-        detail: "Canvas API aspect-preserving resize, RGB→HSV extraction, quality & sharpness checks implemented."
+        detail: I18n.t("monCard1Desc")
       },
       {
-        name: "Segmentation Module",
+        name: I18n.t("monCard2Title"),
         status: "EXPERIMENTAL",
-        detail: "Threshold-adjustable HSV pixel segmentation & connected-region count; not a trained instance classifier."
+        detail: I18n.t("monCard2Desc")
       },
       {
-        name: "Calibration Module",
+        name: I18n.t("monCard3Title"),
         status: "PROTOTYPE",
-        detail: "Pure-class reference tray form & feature extraction pipeline persistent in localStorage."
+        detail: I18n.t("monCard3Desc")
       },
       {
-        name: "Regression Model",
+        name: I18n.t("monCard4Title"),
         status: "EXPERIMENTAL",
-        detail: `JavaScript OLS least-squares trainer (${model.status}); requires real multi-tray field datasets.`
+        detail: I18n.t("monCard4Desc", { status: modelStatusLabel })
       },
       {
-        name: "FLC Configuration",
+        name: I18n.t("monCard5Title"),
         status: "PROTOTYPE",
-        detail: "Mass-based provisional FLC engine awaiting official Tocklai reference weighting confirmation."
+        detail: I18n.t("monCard5Desc")
       },
       {
-        name: "Multi-Frame Input",
+        name: I18n.t("monCard6Title"),
         status: "EXPERIMENTAL",
-        detail: "Software slots for Standard, Cross-Polarized & 850/940nm NIR frames; optical hardware pending."
+        detail: I18n.t("monCard6Desc")
       },
       {
-        name: "QR Receipt Generation",
+        name: I18n.t("monCard7Title"),
         status: "PROTOTYPE",
-        detail: "ISO-compliant pure-JS QR encoder, Challenge Receipt 2.0 export & local profile verifier (verify.html)."
+        detail: I18n.t("monCard7Desc")
       },
       {
-        name: "Regional Profiles",
+        name: I18n.t("monCard8Title"),
         status: "PROTOTYPE",
-        detail: "Assam default profile + custom profile creation & manual verified benchmark logging."
+        detail: I18n.t("monCard8Desc")
       },
       {
-        name: "Load Cell & NIR Hardware",
+        name: I18n.t("monCard9Title"),
         status: "NOT_IMPLEMENTED",
-        detail: "Physical load-cell telemetry, controlled LED rig, and 850/940nm NIR camera integration pending."
+        detail: I18n.t("monCard9Desc")
       },
       {
-        name: "Trained Tea Quality ML",
+        name: I18n.t("monCard10Title"),
         status: "DESIGNED",
-        detail: "Supervised leaf/bud segmentation & mass model architecture designed; training dataset collection pending."
+        detail: I18n.t("monCard10Desc")
       }
     ];
 
@@ -1752,7 +2032,7 @@
       .map(
         (c) => `
       <div class="monitor-card">
-        <span class="status-pill st-${c.status}">${c.status.replace("_", " ")}</span>
+        <span class="status-pill st-${c.status}">${esc(I18n.translateMonitorStatus(c.status))}</span>
         <h3>${esc(c.name)}</h3>
         <p>${esc(c.detail)}</p>
       </div>`

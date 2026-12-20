@@ -19,6 +19,12 @@
 
   const LV = (global.LeafVerity = global.LeafVerity || {});
 
+  function tr(key, vars, fallback) {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.t === "function") return I.t(key, vars);
+    return fallback || key;
+  }
+
   function rgbToHsv(r, g, b) {
     const rn = r / 255;
     const gn = g / 255;
@@ -44,21 +50,22 @@
   function decodeFileToImage(file) {
     return new Promise((resolve, reject) => {
       if (!file || !file.type || !file.type.startsWith("image/")) {
-        reject(new Error(`Unsupported file type (${file ? file.name : "unknown"}). Please select PNG, JPG, or WEBP.`));
+        const displayName = file ? file.name : tr("commonUnknown", null, "unknown");
+        reject(new Error(tr("visErrUnsupported", { name: displayName }, `Unsupported file type (${file ? file.name : "unknown"}). Please select PNG, JPG, or WEBP.`)));
         return;
       }
       const reader = new FileReader();
-      reader.onerror = () => reject(new Error(`Failed to read file "${file.name}".`));
+      reader.onerror = () => reject(new Error(tr("visErrReadFailed", { name: file.name }, `Failed to read file "${file.name}".`)));
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
           if (!img.naturalWidth || !img.naturalHeight) {
-            reject(new Error(`Image "${file.name}" appears corrupted (0×0 dimensions).`));
+            reject(new Error(tr("visErrCorruptZero", { name: file.name }, `Image "${file.name}" appears corrupted (0×0 dimensions).`)));
             return;
           }
           resolve({ img, dataUrl: e.target.result, name: file.name, sizeBytes: file.size });
         };
-        img.onerror = () => reject(new Error(`Corrupted or unreadable image file: "${file.name}".`));
+        img.onerror = () => reject(new Error(tr("visErrCorruptUnreadable", { name: file.name }, `Corrupted or unreadable image file: "${file.name}".`)));
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
@@ -69,7 +76,7 @@
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Could not decode image data."));
+      img.onerror = () => reject(new Error(tr("visErrDecodeData", null, "Could not decode image data.")));
       img.src = dataUrl;
     });
   }
@@ -339,29 +346,93 @@
     const checks = [];
 
     if (natW >= 640 && natH >= 480) {
-      checks.push({ label: "Resolution", status: "pass", detail: `${natW}×${natH} px (Adequate)` });
+      checks.push({
+        label: tr("visQcResolution", null, "Resolution"),
+        labelKey: "visQcResolution",
+        status: "pass",
+        detail: tr("visQcResAdequate", { w: natW, h: natH }, `${natW}×${natH} px (Adequate)`),
+        detailKey: "visQcResAdequate",
+        detailVars: { w: natW, h: natH }
+      });
     } else if (natW >= 300 && natH >= 200) {
-      checks.push({ label: "Resolution", status: "warn", detail: `${natW}×${natH} px (Low; >=640×480 preferred)` });
+      checks.push({
+        label: tr("visQcResolution", null, "Resolution"),
+        labelKey: "visQcResolution",
+        status: "warn",
+        detail: tr("visQcResLow", { w: natW, h: natH }, `${natW}×${natH} px (Low; >=640×480 preferred)`),
+        detailKey: "visQcResLow",
+        detailVars: { w: natW, h: natH }
+      });
     } else {
-      checks.push({ label: "Resolution", status: "fail", detail: `${natW}×${natH} px (Too small)` });
+      checks.push({
+        label: tr("visQcResolution", null, "Resolution"),
+        labelKey: "visQcResolution",
+        status: "fail",
+        detail: tr("visQcResSmall", { w: natW, h: natH }, `${natW}×${natH} px (Too small)`),
+        detailKey: "visQcResSmall",
+        detailVars: { w: natW, h: natH }
+      });
     }
 
     if (brightnessPct >= 22 && brightnessPct <= 82) {
-      checks.push({ label: "Illumination", status: "pass", detail: `${brightnessPct}% brightness (Balanced)` });
+      checks.push({
+        label: tr("visQcIllumination", null, "Illumination"),
+        labelKey: "visQcIllumination",
+        status: "pass",
+        detail: tr("visQcIllumBalanced", { pct: brightnessPct }, `${brightnessPct}% brightness (Balanced)`),
+        detailKey: "visQcIllumBalanced",
+        detailVars: { pct: brightnessPct }
+      });
     } else {
-      checks.push({ label: "Illumination", status: "warn", detail: `${brightnessPct}% brightness (${brightnessPct < 22 ? "Underexposed" : "Overexposed"})` });
+      const illumKey = brightnessPct < 22 ? "visQcIllumUnder" : "visQcIllumOver";
+      checks.push({
+        label: tr("visQcIllumination", null, "Illumination"),
+        labelKey: "visQcIllumination",
+        status: "warn",
+        detail: tr(illumKey, { pct: brightnessPct }, `${brightnessPct}% brightness (${brightnessPct < 22 ? "Underexposed" : "Overexposed"})`),
+        detailKey: illumKey,
+        detailVars: { pct: brightnessPct }
+      });
     }
 
     if (leafAreaPct >= 15) {
-      checks.push({ label: "Candidate Leaf Signal", status: "pass", detail: `${leafAreaPct}% foreground detected` });
+      checks.push({
+        label: tr("visQcLeafSignal", null, "Candidate Leaf Signal"),
+        labelKey: "visQcLeafSignal",
+        status: "pass",
+        detail: tr("visQcLeafOk", { pct: leafAreaPct }, `${leafAreaPct}% foreground detected`),
+        detailKey: "visQcLeafOk",
+        detailVars: { pct: leafAreaPct }
+      });
     } else {
-      checks.push({ label: "Candidate Leaf Signal", status: "warn", detail: `${leafAreaPct}% foreground (Adjust threshold or framing)` });
+      checks.push({
+        label: tr("visQcLeafSignal", null, "Candidate Leaf Signal"),
+        labelKey: "visQcLeafSignal",
+        status: "warn",
+        detail: tr("visQcLeafAdjust", { pct: leafAreaPct }, `${leafAreaPct}% foreground (Adjust threshold or framing)`),
+        detailKey: "visQcLeafAdjust",
+        detailVars: { pct: leafAreaPct }
+      });
     }
 
     if (sharpnessScore >= 8) {
-      checks.push({ label: "Edge Contrast", status: "pass", detail: `Score ${sharpnessScore} (Clear edges)` });
+      checks.push({
+        label: tr("visQcEdgeContrast", null, "Edge Contrast"),
+        labelKey: "visQcEdgeContrast",
+        status: "pass",
+        detail: tr("visQcEdgeClear", { score: sharpnessScore }, `Score ${sharpnessScore} (Clear edges)`),
+        detailKey: "visQcEdgeClear",
+        detailVars: { score: sharpnessScore }
+      });
     } else {
-      checks.push({ label: "Edge Contrast", status: "warn", detail: `Score ${sharpnessScore} (Soft focus / low contrast)` });
+      checks.push({
+        label: tr("visQcEdgeContrast", null, "Edge Contrast"),
+        labelKey: "visQcEdgeContrast",
+        status: "warn",
+        detail: tr("visQcEdgeSoft", { score: sharpnessScore }, `Score ${sharpnessScore} (Soft focus / low contrast)`),
+        detailKey: "visQcEdgeSoft",
+        detailVars: { score: sharpnessScore }
+      });
     }
 
     return checks;

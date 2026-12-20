@@ -67,6 +67,45 @@ body.lang-as {
   line-height: 1.62;
 }
 
+body.lang-as .tag,
+body.lang-as .status-pill,
+body.lang-as .prop-sum-pill,
+body.lang-as .active-profile-chip,
+body.lang-as .prototype-badge,
+body.lang-as .btn {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+body.lang-as .kpi-label,
+body.lang-as .metric-label,
+body.lang-as .receipt-block-title,
+body.lang-as .data-table th {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+body.lang-as .data-table th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: bottom;
+}
+
+body.lang-as .card-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+body.lang-as .class-prop-row {
+  grid-template-columns: minmax(145px, 195px) 1fr 78px;
+}
+
+body.lang-as .verify-header-actions {
+  gap: 0.55rem;
+}
+
 h1,
 h2,
 h3,
@@ -1170,6 +1209,8 @@ select:focus {
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--ink-500);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .receipt-id-value {

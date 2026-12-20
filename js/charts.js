@@ -8,6 +8,35 @@
 
   const LV = (global.LeafVerity = global.LeafVerity || {});
 
+  const CHART_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla', sans-serif";
+
+  function tr(key, vars, fallback) {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.t === "function") return I.t(key, vars);
+    return fallback || key;
+  }
+
+  function getLang() {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.getLang === "function") return I.getLang();
+    return "en";
+  }
+
+  function translateClass(cls) {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.translateClassName === "function") return I.translateClassName(cls);
+    return cls;
+  }
+
+  function fmtNum(val, decimals) {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.formatNumber === "function") return I.formatNumber(val, decimals);
+    if (val === null || val === undefined || val === "") return "";
+    var num = Number(val);
+    if (!Number.isFinite(num)) return "";
+    return typeof decimals === "number" ? num.toFixed(decimals) : String(num);
+  }
+
   function prepareCanvas(canvas) {
     if (!canvas || !canvas.parentElement) return null;
     const rect = canvas.parentElement.getBoundingClientRect();
@@ -42,7 +71,7 @@
     if (!prep) return;
     const { ctx, width, height } = prep;
     ctx.fillStyle = "#66756d";
-    ctx.font = "500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.font = `500 13px ${CHART_FONT_FAMILY}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(message, width / 2, height / 2);
@@ -56,7 +85,7 @@
     const total = classes.reduce((acc, c) => acc + Number((massMap && massMap[c]) || 0), 0);
 
     if (total <= 0) {
-      drawEmptyMessage(canvas, emptyLabel || "No sample mass data available yet.");
+      drawEmptyMessage(canvas, emptyLabel || tr("chartEmptyMass", null, "No sample mass data available yet."));
       return;
     }
 
@@ -73,13 +102,13 @@
     };
 
     const items = classes.map((c) => ({
-      label: c,
+      label: translateClass(c),
       val: Number((massMap[c] || 0).toFixed(2)),
       color: colors[c] || "#40916c"
     }));
     const maxVal = Math.max(1, ...items.map((i) => i.val));
 
-    const padLeft = 152;
+    const padLeft = getLang() === "as" ? 176 : 152;
     const padRight = 64;
     const padTop = 16;
     const padBottom = 18;
@@ -94,10 +123,10 @@
       const bw = (item.val / maxVal) * plotW;
 
       ctx.fillStyle = "#3c4a42";
-      ctx.font = "600 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = `600 11.5px ${CHART_FONT_FAMILY}`;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText(item.label, padLeft - 10, cy);
+      ctx.fillText(item.label, padLeft - 10, cy, padLeft - 14);
 
       ctx.fillStyle = "#f1efe7";
       roundedRect(ctx, padLeft, by, plotW, barH, 5);
@@ -110,9 +139,9 @@
       }
 
       ctx.fillStyle = "#1a241f";
-      ctx.font = "700 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = `700 11.5px ${CHART_FONT_FAMILY}`;
       ctx.textAlign = "left";
-      ctx.fillText(`${item.val.toFixed(1)} g`, padLeft + plotW + 8, cy);
+      ctx.fillText(`${fmtNum(item.val, 1)} g`, padLeft + plotW + 8, cy);
     });
   }
 
@@ -121,7 +150,7 @@
    */
   function drawActivityChart(canvas, samples) {
     if (!samples || samples.length === 0) {
-      drawEmptyMessage(canvas, "Save samples in Sample Scanner to track processing activity.");
+      drawEmptyMessage(canvas, tr("chartEmptyActivity", null, "Save samples in Sample Scanner to track processing activity."));
       return;
     }
 
@@ -139,7 +168,7 @@
     const maxWeight = Math.max(50, ...recent.map((s) => Number(s.sampleWeightG || 0)));
 
     // Gridlines
-    ctx.font = "500 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.font = `500 10.5px ${CHART_FONT_FAMILY}`;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     [0, 0.25, 0.5, 0.75, 1].forEach((f) => {
@@ -150,7 +179,7 @@
       ctx.lineTo(padLeft + plotW, y);
       ctx.stroke();
       ctx.fillStyle = "#66756d";
-      ctx.fillText(`${Math.round(maxWeight * f)}g`, padLeft - 6, y);
+      ctx.fillText(`${fmtNum(Math.round(maxWeight * f))}g`, padLeft - 6, y);
     });
 
     const slotW = plotW / recent.length;
@@ -168,13 +197,13 @@
       ctx.fill();
 
       ctx.fillStyle = "#1a241f";
-      ctx.font = "700 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = `700 10.5px ${CHART_FONT_FAMILY}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      ctx.fillText(`${val.toFixed(0)}g`, cx, by - 4);
+      ctx.fillText(`${fmtNum(val, 0)}g`, cx, by - 4);
 
       ctx.fillStyle = "#3c4a42";
-      ctx.font = "600 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = `600 10px ${CHART_FONT_FAMILY}`;
       ctx.textBaseline = "top";
       const shortId = s.sampleId.length > 10 ? s.sampleId.slice(-7) : s.sampleId;
       ctx.fillText(shortId, cx, padTop + plotH + 8);
@@ -186,7 +215,7 @@
    */
   function drawCalibrationScatter(canvas, predictionRows) {
     if (!predictionRows || predictionRows.length === 0) {
-      drawEmptyMessage(canvas, "Train a calibration fit (4+ reference samples) to view predictions.");
+      drawEmptyMessage(canvas, tr("chartEmptyCalScatter", null, "Train a calibration fit (4+ reference samples) to view predictions."));
       return;
     }
 
@@ -205,7 +234,7 @@
     const plotH = Math.max(80, height - padTop - padBottom);
 
     // Axes & grid
-    ctx.font = "500 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.font = `500 10.5px ${CHART_FONT_FAMILY}`;
     [0, 0.5, 1].forEach((f) => {
       const y = padTop + plotH - f * plotH;
       const x = padLeft + f * plotW;
@@ -218,11 +247,11 @@
       ctx.fillStyle = "#66756d";
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText(`${Math.round(maxVal * f)}g`, padLeft - 6, y);
+      ctx.fillText(`${fmtNum(Math.round(maxVal * f))}g`, padLeft - 6, y);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText(`${Math.round(maxVal * f)}g`, x, padTop + plotH + 8);
+      ctx.fillText(`${fmtNum(Math.round(maxVal * f))}g`, x, padTop + plotH + 8);
     });
 
     // Ideal y = x diagonal
@@ -263,7 +292,7 @@
     const plotW = Math.max(80, width - padLeft - padRight);
     const plotH = Math.max(80, height - padTop - padBottom);
 
-    ctx.font = "500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.font = `500 11px ${CHART_FONT_FAMILY}`;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     [0, 25, 50, 75, 100].forEach((tick) => {
@@ -274,12 +303,12 @@
       ctx.lineTo(padLeft + plotW, y);
       ctx.stroke();
       ctx.fillStyle = "#66756d";
-      ctx.fillText(`${tick}%`, padLeft - 8, y);
+      ctx.fillText(`${fmtNum(tick)}%`, padLeft - 8, y);
     });
 
     const bars = [
-      { label: "Grower Assessment", value: growerVal, color: "#2d6a4f" },
-      { label: "Factory Assessment", value: factoryVal, color: "#c77d24" }
+      { label: tr("chartGrowerAssessment", null, "Grower Assessment"), value: growerVal, color: "#2d6a4f" },
+      { label: tr("chartFactoryAssessment", null, "Factory Assessment"), value: factoryVal, color: "#c77d24" }
     ];
 
     const slotW = plotW / 2;
@@ -296,13 +325,13 @@
       ctx.fill();
 
       ctx.fillStyle = "#1a241f";
-      ctx.font = "700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = `700 13px ${CHART_FONT_FAMILY}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      ctx.fillText(`${b.value.toFixed(1)}%`, cx, by - 6);
+      ctx.fillText(`${fmtNum(b.value, 1)}%`, cx, by - 6);
 
       ctx.fillStyle = "#3c4a42";
-      ctx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.font = `600 12px ${CHART_FONT_FAMILY}`;
       ctx.textBaseline = "top";
       ctx.fillText(b.label, cx, padTop + plotH + 10);
     });

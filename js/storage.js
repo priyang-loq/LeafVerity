@@ -9,6 +9,12 @@
 
   const LV = (global.LeafVerity = global.LeafVerity || {});
 
+  function tr(key, vars, fallback) {
+    var I = global.LeafVerity && global.LeafVerity.I18n;
+    if (I && typeof I.t === "function") return I.t(key, vars);
+    return fallback || key;
+  }
+
   const KEYS = {
     USER_SAMPLES: "lv2_user_samples_v1",
     CALIBRATION_SAMPLES: "lv2_calibration_samples_v1",
@@ -183,8 +189,8 @@
       return {
         ok: false,
         error: err && err.name === "QuotaExceededError"
-          ? "Browser storage quota exceeded. Export JSON and remove older image-heavy records."
-          : "Unable to write to browser localStorage."
+          ? tr("stErrQuota", null, "Browser storage quota exceeded. Export JSON and remove older image-heavy records.")
+          : tr("stErrWrite", null, "Unable to write to browser localStorage.")
       };
     }
   }
@@ -226,7 +232,7 @@
     if (sampleIdExists(record.sampleId)) {
       return {
         ok: false,
-        error: `Duplicate Sample ID "${record.sampleId}". Please use a unique Sample ID.`
+        error: tr("stErrDupSampleId", { id: record.sampleId }, `Duplicate Sample ID "${record.sampleId}". Please use a unique Sample ID.`)
       };
     }
     samples.unshift(record);
@@ -238,7 +244,7 @@
     const samples = getUserSamples();
     const idx = samples.findIndex((s) => s.sampleId === sampleId);
     if (idx < 0) {
-      return { ok: false, error: "Sample record not found in user dataset." };
+      return { ok: false, error: tr("stErrSampleNotFound", null, "Sample record not found in user dataset.") };
     }
     const updated = typeof updater === "function" ? updater(clone(samples[idx])) : { ...samples[idx], ...updater };
     samples[idx] = updated;
@@ -250,7 +256,7 @@
     const samples = getUserSamples();
     const next = samples.filter((s) => s.sampleId !== sampleId);
     if (next.length === samples.length) {
-      return { ok: false, error: "Record not found." };
+      return { ok: false, error: tr("stErrRecordNotFound", null, "Record not found.") };
     }
     return safeWrite(KEYS.USER_SAMPLES, next);
   }
@@ -264,7 +270,7 @@
     const list = getCalibrationSamples();
     const idLower = String(calSample.refId || "").trim().toLowerCase();
     if (list.some((c) => c.refId.toLowerCase() === idLower)) {
-      return { ok: false, error: `Duplicate Reference ID "${calSample.refId}".` };
+      return { ok: false, error: tr("stErrDupRefId", { id: calSample.refId }, `Duplicate Reference ID "${calSample.refId}".`) };
     }
     list.unshift(calSample);
     const res = safeWrite(KEYS.CALIBRATION_SAMPLES, list);
@@ -282,14 +288,18 @@
 
   function getCalibrationModel() {
     return safeRead(KEYS.CALIBRATION_MODEL, {
+      isCalibrated: false,
       status: "Uncalibrated",
+      statusKey: "calStatusUncalibrated",
       version: "none",
       sampleCount: 0,
       modelType: "None",
+      modelTypeKey: "calModelNone",
       coefficients: null,
       metrics: null,
       trainedAt: null,
-      warning: "No calibration model trained yet."
+      warning: tr("calWarningEmpty", null, "No calibration model trained yet."),
+      warningKey: "calWarningEmpty"
     });
   }
 
@@ -349,7 +359,7 @@
     try {
       parsed = JSON.parse(rawText);
     } catch (_e) {
-      return { ok: false, error: "Invalid JSON file. Please verify file formatting." };
+      return { ok: false, error: tr("stErrInvalidJson", null, "Invalid JSON file. Please verify file formatting.") };
     }
 
     const incoming = Array.isArray(parsed)
@@ -359,7 +369,7 @@
       : null;
 
     if (!incoming) {
-      return { ok: false, error: "JSON must contain an array of samples or a { samples: [...] } object." };
+      return { ok: false, error: tr("stErrJsonShape", null, "JSON must contain an array of samples or a { samples: [...] } object.") };
     }
 
     const existing = getUserSamples();
@@ -392,7 +402,7 @@
     if (added === 0 && skipped > 0) {
       return {
         ok: false,
-        error: `No new valid samples imported (${skipped} skipped due to missing fields or duplicate IDs).`
+        error: tr("stErrNoValidImport", { skipped }, `No new valid samples imported (${skipped} skipped due to missing fields or duplicate IDs).`)
       };
     }
 
